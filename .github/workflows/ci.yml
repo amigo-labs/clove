@@ -25,7 +25,8 @@ jobs:
       - run: bun scripts/dovez-levels.ts --check
 
   smoke:
-    runs-on: ubuntu-latest
+    # playwright-core 1.56.1 (gepinnt) installiert Chromium nur bis Ubuntu 24.04
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
