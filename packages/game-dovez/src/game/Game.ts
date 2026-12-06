@@ -1,5 +1,4 @@
 import { LoveLogic } from "./love";
-import { LoveScene } from "./loveScene";
 import type { AtlasJson, GameHost, GameInstance, UiImage, UiScreen } from "@clove/core";
 import { StreamPlayer } from "@clove/audio";
 import { dovezSlug, type PlayStep } from "@clove/formats";
@@ -10,16 +9,13 @@ import type { Carry } from "../sim/world";
 import { Campaign, type CampaignAction, languageVideo } from "./campaign";
 import { DEFAULT_CONFIG, type DovezConfig, loadConfig, saveConfig } from "./config";
 import { creditsScreen } from "./credits";
-import { FadeLogic, FadeScene } from "./fadeOut";
-import { atlasTexture } from "./gdi";
 import { parseHighscores, HIGHSCORE_KEY } from "./highscore";
-import { keyLabel, pauseKey } from "./input";
+import { keyLabel } from "./input";
 import { atlasSprites, dovezHud } from "./hud";
 import { type Lang, loadingText, resolveLang } from "./lang";
 import { type GameContext, LevelScene, levelBundles } from "./level";
 import { loadingNotice } from "./loadingScreen";
 import { type MenuResult, htmlMenu } from "./menu/htmlMenu";
-import { LogoGlitch, LogoShow, LogoTunnel } from "./menu/logos";
 import { MenuAudio } from "./menu/menuAudio";
 import { Mosaic } from "./mosaic";
 import { Profile } from "./profile";
@@ -27,6 +23,7 @@ import { EMPTY_SLOT, type SaveFile, parseSave, saveKey, saveLabel, slotLabels } 
 import { runSaveScreen, savePlaces } from "./saveScreen";
 import type { Scene } from "./scene";
 import { ScreenTargets } from "./screenTargets";
+import { intergeniesStage, loveStage, partnerLogoStage } from "./stages";
 
 /**
  * DoveZ spielen (M8) wie die Hauptschleife des Originals (`0x54E430`):
@@ -37,8 +34,8 @@ import { ScreenTargets } from "./screenTargets";
  * `load` geht es ohne Menü direkt ins Spiel (danach zur Shell). Befund:
  * `docs/measurements/dovez-runtime.md` („Kampagne“, „Hauptmenü“).
  *
- * Im Canvas laufen nur die Level, die Start-Logos und das Osterei. Menü,
- * Ladebild, Speicherbildschirm, Pause, Continue, Videos und Abspann sind
+ * Im Canvas laufen nur die Level. Start-Logos, Menü, Ladebild,
+ * Speicherbildschirm, Pause, Continue, Videos, Abspann und das Osterei sind
  * HTML-Bildschirme der Shell (`GameHost.ui`), gebaut aus den Texten und Bildern
  * des Originals.
  */
@@ -177,8 +174,6 @@ export async function bootGame(host: GameHost, opts: GameOptions): Promise<GameI
         resolve();
       };
     });
-  /** Wie `run`, danach aufgeräumt. */
-  const play = (s: Scene): Promise<void> => run(s, () => s.destroy());
 
   /** Szene auf- oder abgebaut (Kinder der Stage): das nächste Bild zeichnen, auch ohne Schritt. */
   const takeStale = stageChanges(app.stage);
@@ -388,30 +383,21 @@ export async function bootGame(host: GameHost, opts: GameOptions): Promise<GameI
     music?.stop();
   };
 
-  /** Die drei Start-Logos (`ShowLogo`). */
+  /** Die drei Start-Logos (`ShowLogo`) als Bühnen der Shell; Esc überspringt je eines. */
   const logos = async () => {
     const atlas = await host.assets.json<AtlasJson>("atlas/logo");
-    await textures.load(atlas.pages);
-    const logo = (key: string) => atlasTexture(textures, atlas, key);
-    const noise = atlasTexture(textures, standart, "noise");
-    const esc = () => pauseKey(host);
+    const logo = atlasSprites(host.assets, atlas);
     const intergenies = logo("logo_intergenies");
     if (intergenies) {
       menuAudio?.play("logo", DEFAULT_CONFIG.sfx);
-      await play(new LogoGlitch(host, app, targets, intergenies, noise, rnd));
-      await play(new LogoShow(host, app, intergenies, 42, 30, 0, rnd));
-      await play(new FadeScene(app, targets, new FadeLogic(0, rnd), esc));
+      const noise = atlasSprites(host.assets, standart)("noise");
+      await show(intergeniesStage(intergenies, noise, rnd, () => menuAudio?.stop("logo")));
       menuAudio?.stop("logo");
-      intergenies.destroy(false);
     }
     for (const key of ["logo_toxeen", "logo_clockwork"]) {
-      const t = logo(key);
-      if (!t) continue;
-      await play(new LogoShow(host, app, t, 40, 30, 1, rnd));
-      await play(new LogoTunnel(host, app, targets, t));
-      t.destroy(false);
+      const sprite = logo(key);
+      if (sprite && !disposed) await show(partnerLogoStage(sprite, rnd));
     }
-    noise?.destroy(false);
   };
 
   /** Ein Aufruf von `MenuLoop` als HTML-Menü, mit `intro.ogg` in Schleife. */
@@ -450,7 +436,8 @@ export async function bootGame(host: GameHost, opts: GameOptions): Promise<GameI
   };
 
   /** Das Osterei (`0x546C30`), auch ohne Menü zur Sichtprüfung. */
-  const love = () => play(new LoveScene(host, app, textures, standart, new LoveLogic(rnd)));
+  const love = () =>
+    show(loveStage(new LoveLogic(rnd), atlasSprites(host.assets, standart)("glitzer")));
 
   const menuFlow = async () => {
     if (disposed) return;
@@ -466,7 +453,6 @@ export async function bootGame(host: GameHost, opts: GameOptions): Promise<GameI
       if (r.kind === "love") {
         // „lov“ im Hauptmenü (`0x546C30`): Osterei, danach wie „Exit“ zurück zur Shell
         await love();
-        await play(new FadeScene(app, targets, new FadeLogic(0, rnd)));
         return;
       }
       if (r.kind === "load") {

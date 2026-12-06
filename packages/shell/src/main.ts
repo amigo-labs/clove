@@ -389,7 +389,6 @@ function gameUiFor(ui: UiHost, id: string): GameUi {
   return {
     show: (screen2, signal) => ui.show(screen2, signal),
     brand: (b) => ui.brand(b),
-    caption: (text) => ui.caption(text),
     settings: (page, signal) =>
       runPage(() =>
         settingsPage(
@@ -458,6 +457,7 @@ async function startGame(
         scaleMode: () => settings.scale,
         resolution: () => settings.resolution,
         hudMode: () => settings.hud,
+        autofire: () => settings.autofire,
         // über HTML-Bildschirmen klickt der Zeiger Knöpfe, nicht ins Spiel
         get pointer() {
           return settings.pointer && !ui.state().open ? pointer : undefined;

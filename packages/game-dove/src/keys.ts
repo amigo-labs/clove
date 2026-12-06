@@ -70,12 +70,28 @@ export const KEY_ACTIONS = [
 export type KeyActionId = (typeof KEY_ACTIONS)[number]["id"];
 
 /**
- * Vorlagen: das Original (Pfeiltasten rechts, Waffen links auf S A D / Q W) und
+ * Vorlagen: einfach (Vorgabe: Pfeile oder WASD, Leertaste feuert, Shift lädt den
+ * Beam, der Rest liegt um WASD), das Original (Pfeiltasten rechts, Waffen links auf S A D / Q W) und
  * gespiegelt WASD links mit den Waffen rechts auf J K L / U I.
  */
 export const KEY_LAYOUT: KeyLayout = {
   actions: KEY_ACTIONS,
   presets: [
+    {
+      id: "simple",
+      label: PRESET_LABELS.simple,
+      keys: {
+        up: ["ArrowUp", "KeyW"],
+        down: ["ArrowDown", "KeyS"],
+        left: ["ArrowLeft", "KeyA"],
+        right: ["ArrowRight", "KeyD"],
+        fire: ["Space", "KeyJ"],
+        beam: ["ShiftLeft", "KeyK"],
+        swap: ["KeyE"],
+        faster: ["KeyR"],
+        slower: ["KeyF"],
+      } satisfies Record<KeyActionId, readonly string[]>,
+    },
     { id: "arrows", label: PRESET_LABELS.arrows, keys: originalKeys(KEY_ACTIONS) },
     {
       id: "wasd",

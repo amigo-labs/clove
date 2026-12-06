@@ -163,12 +163,21 @@ function padStatus(c: PageContext): string {
     : t("gamepadNone");
 }
 
-/** Maus/Touch und Gamepad; die Tastenbelegung hat eigene Seiten je Spiel. */
+/** Dauerfeuer, Maus/Touch und Gamepad; die Tastenbelegung hat eigene Seiten je Spiel. */
 export async function controlsPage(ui: GameUi, c: PageContext): Promise<void> {
   const t = c.t();
   const fields = (): UiField[] => {
     const s = c.settings();
     return [
+      {
+        kind: "choice",
+        id: "autofire",
+        label: t("autofireUse"),
+        options: onOff(t),
+        value: s.autofire ? "on" : "off",
+        hint: t("autofireHelp"),
+      },
+      { kind: "info", id: "keysHelp", text: t("controlsKeysHelp"), tone: "dim" },
       {
         kind: "choice",
         id: "pointer",
@@ -196,6 +205,7 @@ export async function controlsPage(ui: GameUi, c: PageContext): Promise<void> {
     actions: [{ id: "back", label: t("back") }],
     back: "back",
     onChange: (v, changed) => {
+      if (changed === "autofire") c.update({ autofire: v["autofire"] === "on" });
       if (changed === "pointer") c.update({ pointer: v["pointer"] === "on" });
       if (changed === "gamepad") c.update({ gamepad: v["gamepad"] === "on" });
       return fields();

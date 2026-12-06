@@ -45,7 +45,11 @@ export class GameScreen implements Screen<GameResult> {
     private readonly record: TickRecorder,
   ) {
     this.images = Renderer.imageIds(world);
-    this.input = new DoveInput(env.host.keys, () => env.host.pointer);
+    this.input = new DoveInput(
+      env.host.keys,
+      () => env.host.pointer,
+      () => env.host.autofire?.() ?? false,
+    );
     this.focus = new WindowFocus(env.host.canvas);
     this.renderer = new Renderer(env.frames, world, {
       calm: () => env.host.reducedMotion === true,

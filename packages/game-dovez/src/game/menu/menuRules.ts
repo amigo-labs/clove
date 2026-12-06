@@ -62,7 +62,7 @@ export function playerName(input: string, lang: Lang): string {
 /**
  * `MakeSomeNoise` (`0x4FEBC0`): je Kachel (4 × 3, spaltenweise) Ausschnitt
  * (sx, sy)–(sx2, sy2) im 256²-Bild `noise`, gespiegelt je nach Vorzeichen; 48 `Rnd`.
- * Bleibt für die Start-Logos (`LogoGlitch`).
+ * Bleibt für die Start-Logos (`stages.ts`, Glitch-Vorspann).
  */
 export function rollNoise(rnd: Rnd): [number, number, number, number][] {
   const out: [number, number, number, number][] = [];

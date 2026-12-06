@@ -11,7 +11,7 @@ import { parseRoute } from "../src/router";
 import { DEFAULT_SETTINGS, loadSettings, reducedMotion, sanitizeSettings } from "../src/settings";
 import { collectSaves, restoreSaves, storageFor } from "../src/storage";
 import { TEXTS } from "../src/texts";
-import { NavEdges, SecretMatcher, gateKeys, moveIndex } from "../src/ui/model";
+import { NavEdges, SecretMatcher, gateKeys, moveIndex, stageItemCss } from "../src/ui/model";
 
 describe("Routing", () => {
   const games = new Set(["dove"]);
@@ -397,5 +397,58 @@ describe("HTML-Bildschirme", () => {
     expect(edges.next(new Set(["ArrowDown", "Enter"]))).toEqual(["ok"]);
     expect(edges.next(new Set())).toEqual([]);
     expect(edges.next(new Set(["Escape", "KeyQ"]))).toEqual(["back"]);
+  });
+});
+
+describe("Bühne (Original-Animationen als HTML)", () => {
+  const sprite = { url: "a b.webp", x: 10, y: 20, w: 40, h: 22, sheetW: 100, sheetH: 200 };
+
+  test("Bildausschnitt: Größe, Ort und Ausschnitt skalieren mit der Zielgröße", () => {
+    const css = stageItemCss({ kind: "sprite", sprite, x: 5, y: 6, w: 80, h: 44, alpha: 0.5 });
+    expect(css).toContain("width:80px;height:44px");
+    expect(css).toContain("transform:translate(5px,6px)");
+    expect(css).toContain('background-image:url("a%20b.webp")');
+    expect(css).toContain("background-size:200px 400px");
+    expect(css).toContain("background-position:-20px -40px");
+    expect(css).toContain("opacity:0.500");
+  });
+
+  test("Leuchtfleck additiv, Fläche deckend, Text ausgerichtet", () => {
+    const glow = stageItemCss({
+      kind: "fill",
+      x: 0,
+      y: 0,
+      w: 64,
+      h: 64,
+      color: "#f00",
+      glow: true,
+      add: true,
+    });
+    expect(glow).toContain("mix-blend-mode:plus-lighter");
+    expect(glow).toContain("radial-gradient(closest-side,#f00,transparent)");
+    expect(stageItemCss({ kind: "fill", x: 1, y: 2, w: 3, h: 4, color: "#000" })).toBe(
+      "width:3px;height:4px;transform:translate(1px,2px);background:#000",
+    );
+    expect(
+      stageItemCss({
+        kind: "text",
+        text: "x",
+        x: 320,
+        y: 459,
+        size: 13,
+        color: "#fff",
+        align: "center",
+      }),
+    ).toContain("translateX(-50%)");
+  });
+
+  test("Dauerfeuer ist Vorgabe und abschaltbar; die einfache Belegung ist die Vorgabe", () => {
+    expect(DEFAULT_SETTINGS.autofire).toBe(true);
+    expect(sanitizeSettings({ autofire: false }).autofire).toBe(false);
+    expect(sanitizeSettings({ autofire: "nein" }).autofire).toBe(true);
+    const keys = resolveBindings(DOVE_KEYS);
+    expect(keys["up"]).toEqual(["ArrowUp", "KeyW"]);
+    expect(keys["fire"]).toEqual(["Space", "KeyJ"]);
+    expect(resolveBindings(DOVE_KEYS, { preset: "arrows" })["fire"]).toEqual(["KeyS", "Space"]);
   });
 });

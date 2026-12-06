@@ -521,21 +521,6 @@
         display: none;
       }
       /* Untertitel der Original-Animationen (Abspann-Story) unten im Spielbild */
-      .ui-caption {
-        position: absolute;
-        left: var(--game-x);
-        width: var(--game-w);
-        top: calc(var(--game-y) + var(--game-h) - 2.4em);
-        margin: 0;
-        text-align: center;
-        color: var(--text);
-        font-weight: 600;
-        text-shadow: 0 1px 3px #000;
-        pointer-events: none;
-      }
-      .stage[data-ui] .ui-caption {
-        display: none;
-      }
       .ui-root:empty {
         display: none;
       }
@@ -953,8 +938,37 @@
         text-align: center;
         color: var(--text-dim);
       }
-      .ui-screen[data-kind="video"] {
+      .ui-screen[data-kind="video"],
+      .ui-screen[data-kind="stage"] {
         padding: 0;
+      }
+      .ui-stage {
+        position: absolute;
+        inset: 0;
+        background: #000;
+        outline: none;
+        overflow: hidden;
+        cursor: pointer;
+      }
+      .ui-stage-board {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        transform-origin: 50% 50%;
+        transform: translate(-50%, -50%);
+        overflow: hidden;
+        isolation: isolate;
+      }
+      .ui-stage-item {
+        position: absolute;
+        left: 0;
+        top: 0;
+        transform-origin: 50% 50%;
+        background-repeat: no-repeat;
+        image-rendering: pixelated;
+        white-space: nowrap;
+        line-height: 1;
+        will-change: transform;
       }
       #error {
         position: fixed;

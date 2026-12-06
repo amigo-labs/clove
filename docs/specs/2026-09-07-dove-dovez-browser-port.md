@@ -547,9 +547,16 @@ export file (`amigo-clove-save`, version 1, migration chain) is defined by
 ### Optional modernizations
 
 *(after M9)* Additions over the original follow three rules: **can be turned off**,
-**default original** (exceptions: HUD, scaling, pointer and the menus as HTML, which replace the original menus — the pointer only takes effect once the mouse or finger uses it, arrow keys take over at any time) and **bit-identical
+**default original** (exceptions: HUD, scaling, pointer, simple controls with auto-fire and the menus as HTML, which replace the original menus — the pointer only takes effect once the mouse or finger uses it, arrow keys take over at any time) and **bit-identical
 simulation without the addition**, i.e. unchanged reference replays and level hashes.
 
+- **Simple controls** *(default, configurable under Settings → Controls and Key
+  bindings):* the key preset `simple` (arrows or WASD, space fires, shift charges
+  the beam, the remaining actions around WASD) is the first preset of both games
+  and thus the default; `arrows` (original) and `wasd` remain selectable, as do
+  custom keys. `GameHost.autofire` (setting „Auto-fire", default on) holds fire
+  in the level as long as the beam is not charging; it is part of the input like
+  any key, so replays and level hashes are unaffected.
 - **Pointer:** `GameHost.pointer` (mouse/touch in logical canvas pixels),
   `PointerSteer` in `@clove/core` turns that into target and keys per tick. The target
   is part of the input and thus of the simulation: DOVE carries it in bits
@@ -583,15 +590,19 @@ simulation without the addition**, i.e. unchanged reference replays and level ha
   highscores, name entry, load/save, loading screen, Get Ready, Pause,
   Continue, Credits, NEO-ARTS logo — the game describes as data (`UiScreen`
   in `core/src/shell/ui.ts`: menu, form, text, input, query, note,
-  video) and waits with `GameHost.ui.show()` for the answer; the shell
+  video, stage) and waits with `GameHost.ui.show()` for the answer; the shell
   draws generic HTML building blocks and knows no game-specific pages.
   Launcher, settings, loading screen and error pages of the shell are
   the same building blocks (`UiHost` on a page instead of over the canvas).
   Flow, rules (score factor, unlocks, campaign) and
-  save formats stay in the game and unchanged. In the canvas remain the
-  levels and the original animations (DoveZ logos, story intro and
-  credits images from DOVE, easter egg „LOV", radio image); DoveZ videos are played by the
-  shell as `<video>`. As long as a screen is open, the game sees no
+  save formats stay in the game and unchanged. In the canvas remain only the
+  levels (with the radio image). The original animations outside the levels —
+  DoveZ start logos, story intro and outro slides from DOVE, easter egg „LOV" —
+  are a `UiStage`: the game keeps flow, tick rate and `Rnd` sequence and returns
+  per display frame a list of elements (image crop, fill/glow, text) that the
+  shell draws as absolutely positioned HTML elements on a board of fixed logical
+  size; feedback effects of the originals (grid warp, zoom tunnel, fade-out) are
+  approximated. DoveZ videos are played by the shell as `<video>`. As long as a screen is open, the game sees no
   keys and no pointer, and afterwards a key counts only after it is released.
   Level simulation, replays and level hashes are not affected by this.
 - **One unified look for both games:** a design system (CSS tokens in

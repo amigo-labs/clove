@@ -97,6 +97,23 @@ function preset(keys: readonly (readonly string[])[]): KeyBindings {
   };
 }
 
+/**
+ * Einfach (Vorgabe): Pfeile oder WASD, Leertaste feuert, Shift lädt den Beam,
+ * Waffen um WASD auf E Q R F.
+ */
+const SIMPLE = preset([
+  ["ArrowLeft", "KeyA"],
+  ["ArrowUp", "KeyW"],
+  ["ArrowRight", "KeyD"],
+  ["ArrowDown", "KeyS"],
+  ["Space", "KeyJ"],
+  ["ShiftLeft", "KeyK"],
+  ["KeyE"],
+  ["KeyQ"],
+  ["KeyR"],
+  ["KeyF"],
+]);
+
 /** Original: Pfeile, Waffen S A D Q W E (Leertaste feuert mit); Spieler 2 Ziffernblock. */
 const ARROWS = preset([
   ["ArrowLeft"],
@@ -128,6 +145,7 @@ const WASD = preset([
 export const KEY_LAYOUT: KeyLayout = {
   actions: KEY_ACTIONS,
   presets: [
+    { id: "simple", label: PRESET_LABELS.simple, keys: SIMPLE },
     { id: "arrows", label: PRESET_LABELS.arrows, keys: ARROWS },
     { id: "wasd", label: PRESET_LABELS.wasd, keys: WASD },
   ],

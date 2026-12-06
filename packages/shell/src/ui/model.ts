@@ -1,4 +1,4 @@
-import type { KeyState } from "@clove/core";
+import type { KeyState, UiStageItem } from "@clove/core";
 
 /** Bedienrichtungen und Aktionen der HTML-Bildschirme. */
 export type NavAction = "up" | "down" | "left" | "right" | "ok" | "back";
@@ -102,4 +102,48 @@ export class NavEdges {
     this.prev = new Set(down);
     return out;
   }
+}
+
+const px = (v: number): string => `${Math.round(v * 100) / 100}px`;
+
+/** CSS eines Bühnenelements; gleiche Elemente ergeben denselben Text (kein Neusetzen). */
+export function stageItemCss(it: UiStageItem): string {
+  const out: string[] = [];
+  const alpha = it.alpha ?? 1;
+  if (alpha < 1) out.push(`opacity:${Math.max(0, alpha).toFixed(3)}`);
+  if (it.kind !== "text" && it.add) out.push("mix-blend-mode:plus-lighter");
+  if (it.kind === "text") {
+    const shift = it.align === "center" ? "-50%" : it.align === "right" ? "-100%" : "0";
+    out.push(
+      `transform:translate(${px(it.x)},${px(it.y)}) translateX(${shift})`,
+      `font-size:${px(it.size)}`,
+      `color:${it.color}`,
+    );
+    return out.join(";");
+  }
+  if (it.kind === "fill") {
+    out.push(
+      `width:${px(it.w)}`,
+      `height:${px(it.h)}`,
+      `transform:translate(${px(it.x)},${px(it.y)})`,
+      it.glow
+        ? `background:radial-gradient(closest-side,${it.color},transparent)`
+        : `background:${it.color}`,
+    );
+    return out.join(";");
+  }
+  const sp = it.sprite;
+  const w = it.w ?? sp.w;
+  const height = it.h ?? sp.h;
+  const kx = sp.w > 0 ? w / sp.w : 1;
+  const ky = sp.h > 0 ? height / sp.h : 1;
+  out.push(
+    `width:${px(w)}`,
+    `height:${px(height)}`,
+    `transform:translate(${px(it.x)},${px(it.y)})${it.rotate ? ` rotate(${it.rotate.toFixed(2)}deg)` : ""}`,
+    `background-image:url("${encodeURI(sp.url)}")`,
+    `background-size:${px(sp.sheetW * kx)} ${px(sp.sheetH * ky)}`,
+    `background-position:${px(-sp.x * kx)} ${px(-sp.y * ky)}`,
+  );
+  return out.join(";");
 }

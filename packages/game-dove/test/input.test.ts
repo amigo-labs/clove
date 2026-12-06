@@ -59,3 +59,19 @@ describe("Tastenübersicht", () => {
     });
   });
 });
+
+const on = () => true;
+
+describe("Dauerfeuer", () => {
+  test("feuert ohne Taste, pausiert solange der Beam lädt", () => {
+    expect(new DoveInput(keys(), () => undefined, on).read({ x: 0, y: 0 })).toBe(Input.Fire);
+    expect(new DoveInput(keys("KeyA"), () => undefined, on).read({ x: 0, y: 0 })).toBe(Input.Beam);
+    expect(
+      new DoveInput(
+        keys(),
+        () => undefined,
+        () => false,
+      ).read({ x: 0, y: 0 }),
+    ).toBe(0);
+  });
+});

@@ -14,6 +14,8 @@ import type {
   UiNotice,
   UiReply,
   UiScreen,
+  UiStage,
+  UiStageItem,
   UiText,
   UiValues,
   UiVideo,
@@ -24,6 +26,7 @@ import {
   NavEdges,
   SecretMatcher,
   moveIndex,
+  stageItemCss,
   type NavAction,
   type UiGateState,
 } from "./model";
@@ -134,21 +137,6 @@ export class UiHost implements GameUi {
   /** Marke für den Kopf der Seitenbildschirme (`GameUi.brand`). */
   brand(b: UiBrand | undefined): void {
     this.brandInfo = b;
-  }
-
-  private captionEl: HTMLElement | undefined;
-
-  /** Untertitel über dem Spielbild (`GameUi.caption`); sperrt keine Tasten. */
-  caption(text: string | null): void {
-    if (text === null || text === "") {
-      this.captionEl?.remove();
-      this.captionEl = undefined;
-      return;
-    }
-    this.captionEl ??= this.o.mount.appendChild(
-      h("p", { class: "ui-caption", "aria-live": "polite" }),
-    );
-    if (this.captionEl.textContent !== text) this.captionEl.textContent = text;
   }
 
   state(): UiGateState {
@@ -272,7 +260,6 @@ export class UiHost implements GameUi {
     this.open = undefined;
     cur?.view.stop?.();
     this.root.remove();
-    this.captionEl?.remove();
     delete this.o.frame.dataset["ui"];
   }
 
@@ -294,6 +281,8 @@ export class UiHost implements GameUi {
         return this.notice(s);
       case "video":
         return this.video(s);
+      case "stage":
+        return this.stage(s);
     }
   }
 
@@ -883,6 +872,93 @@ export class UiHost implements GameUi {
         video.removeAttribute("src");
         video.load();
         source?.disconnect();
+      },
+    };
+  }
+
+  /**
+   * Bühne: die Elemente des Spiels als absolut gesetzte HTML-Elemente in einer
+   * Fläche fester logischer Größe, per `transform` in den Platz eingepasst.
+   */
+  private stage(s: UiStage): View {
+    const board = h("div", { class: "ui-stage-board" });
+    board.style.cssText = `width:${s.width}px;height:${s.height}px;background:${s.background ?? "#000"}`;
+    const el = h("div", { class: "ui-stage" }, board);
+    el.tabIndex = 0;
+    const pool: HTMLElement[] = [];
+    const css: string[] = [];
+    const texts: string[] = [];
+    let raf = 0;
+    let start: number | undefined;
+    let stopped = false;
+    const fit = () => {
+      const k = Math.min(el.clientWidth / s.width, el.clientHeight / s.height);
+      if (k > 0) board.style.transform = `translate(-50%, -50%) scale(${k.toFixed(4)})`;
+    };
+    const draw = (items: readonly UiStageItem[]) => {
+      items.forEach((it, i) => {
+        let node = pool[i];
+        if (!node) {
+          node = h("div", { class: "ui-stage-item" });
+          pool[i] = node;
+          board.append(node);
+        }
+        const style = stageItemCss(it);
+        if (css[i] !== style) {
+          css[i] = style;
+          node.style.cssText = style;
+        }
+        const text = it.kind === "text" ? it.text : "";
+        if ((texts[i] ?? "") !== text) {
+          texts[i] = text;
+          node.textContent = text;
+        }
+      });
+      for (let i = items.length; i < pool.length; i++) {
+        if (css[i] !== "display:none") {
+          css[i] = "display:none";
+          pool[i]!.style.cssText = "display:none";
+        }
+      }
+    };
+    const tick = (now: number) => {
+      if (stopped) return;
+      start ??= now;
+      fit();
+      const items = s.frame(now - start);
+      if (!items) {
+        this.reply("done");
+        return;
+      }
+      draw(items);
+      raf = requestAnimationFrame(tick);
+    };
+    // erst zeichnen, wenn die Bilder da sind (höchstens 3 s warten)
+    const loads = (s.preload ?? []).map(
+      (url) =>
+        new Promise<void>((resolve) => {
+          const img = new Image();
+          img.addEventListener("load", () => resolve());
+          img.addEventListener("error", () => resolve());
+          img.src = url;
+        }),
+    );
+    void Promise.race([Promise.all(loads), new Promise((r) => setTimeout(r, 3000))]).then(() => {
+      if (!stopped) raf = requestAnimationFrame(tick);
+    });
+    const skip = () => this.reply("skip");
+    el.addEventListener("click", skip);
+    return {
+      el,
+      focusables: () => [],
+      initial: el,
+      handle: (action) => {
+        if (action === "ok" || action === "back") skip();
+        return true;
+      },
+      stop: () => {
+        stopped = true;
+        cancelAnimationFrame(raf);
       },
     };
   }

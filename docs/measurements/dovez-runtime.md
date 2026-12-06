@@ -1413,10 +1413,9 @@ pools), and whether the silence is really silent (there are no sound calls in
 the menu music was not checked). Not verifiable without a run of the original:
 anti-aliasing of the GDI text and the exact time intervals.
 
-Port: `src/game/love.ts` (logic), `loveView.ts` (drawing via the `Compositor`),
-`loveScene.ts` (timing, Esc); wiring in `Game.ts`: after the menu result "love"
-`FadeScene(FadeLogic(0, rnd))`, then `LoveScene(host, app, textures, standart, new
-LoveLogic(rnd))`, then `FadeScene(FadeLogic(0, rnd))` and back to the shell as with
+Port: `src/game/love.ts` (logic), `stages.ts` (`loveStage`: timing and drawing as an
+HTML stage of the shell, plasma approximated by soft glows; Esc skips it); wiring in
+`Game.ts`: after the menu result "love" the stage, then back to the shell as with
 "Exit". Test: `test/love.test.ts` (among others: `Rnd` draw per pass 88 / 505 / 0 / 5,
 plasma same as `Environment.moveBackground` on the save screen). `src/game/config.ts`
 (saved on change). Languages: see "Languages". Deviations: the key page only displays

@@ -30,7 +30,11 @@ epilogue; all 27 levels with enemies, bosses, all weapons, beam, Super-Nova, coo
 continue/pause, backgrounds, weather, vibration and Russian. Every level is
 playable to the end with bots ([`docs/measurements/dovez-levels.md`](docs/measurements/dovez-levels.md)).
 The original tick rate (16 ms) was derived from the EXE:
-[`docs/measurements/tick-rate.md`](docs/measurements/tick-rate.md). **M9**
+[`docs/measurements/tick-rate.md`](docs/measurements/tick-rate.md). Everything outside the levels is HTML
+(menus, loading screens, and the original animations — logos, intro, outro, easter
+egg — as a DOM stage); only the levels run in the canvas. Controls default to a
+simple preset (arrows or WASD, auto-fire, shift for the beam) and are configurable
+in the settings. **M9**
 (polish) is in progress: DoveZ is in the launcher and installable offline, there are
 security headers, a size budget and a performance test; still open are the written
 clearance from the rights holders and the comparison against the original (which is not available to play).

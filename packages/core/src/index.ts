@@ -124,6 +124,8 @@ export type {
   UiNotice,
   UiReply,
   UiScreen,
+  UiStage,
+  UiStageItem,
   UiText,
   UiValues,
   UiVideo,
