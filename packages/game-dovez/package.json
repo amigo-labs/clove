@@ -13,6 +13,6 @@
     "@clove/core": "workspace:*",
     "@clove/formats": "workspace:*",
     "@clove/pixi-kit": "workspace:*",
-    "pixi.js": "8.21.0"
+    "pixi.js": "8.23.0"
   }
 }

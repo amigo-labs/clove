@@ -8,6 +8,6 @@
   },
   "dependencies": {
     "@clove/core": "workspace:*",
-    "pixi.js": "8.21.0"
+    "pixi.js": "8.23.0"
   }
 }
