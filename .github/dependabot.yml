@@ -1,0 +1,13 @@
+# Dependabot pflegt die Bun-Lockdatei mit: ohne das Ökosystem "bun" ändert es nur
+# package.json, und CI scheitert an `bun install --frozen-lockfile`.
+version: 2
+updates:
+  - package-ecosystem: "bun"
+    # Wurzel des Workspace: hier liegt bun.lock, die Pakete unter packages/* gehören dazu
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      # Patch- und Minor-Updates gesammelt in einem PR
+      minor-and-patch:
+        update-types: ["minor", "patch"]
