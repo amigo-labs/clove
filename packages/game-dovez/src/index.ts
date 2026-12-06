@@ -17,7 +17,8 @@ import { bootGame } from "./game/Game";
  * Debug-Dialog), `players=1|2`, `invincible=1`, `lang=de|en|ru` (Sprache
  * erzwingen; sonst die Locale des Hosts: `de`, `ru`, sonst Englisch). Esc/Fokusverlust: Pause; ohne
  * Leben: Continue. Sichtprüfung `screen=continue|pause|save|credits|love` (es wird
- * nichts gespeichert).
+ * nichts gespeichert), `cutscene=<name>` eine Zwischensequenz allein (`skyfight`,
+ * `introd`, … wie die Videos des Originals; `at=<Sekunden>` ab dieser Stelle).
  * Debug-Ansichten: `#/dovez/debug/assets`, `#/dovez/debug/level`.
  */
 const dovez: GameModule = {
@@ -53,6 +54,8 @@ const dovez: GameModule = {
         screen === "love"
           ? screen
           : undefined,
+      cutscene: options["cutscene"] || undefined,
+      cutsceneAt: num("at") ?? 0,
     });
   },
 };

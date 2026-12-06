@@ -579,8 +579,7 @@
       .ui-screen[data-kind="menu"] .ui-panel:not(:has(.ui-body.split, .ui-items[data-grid])) {
         width: min(36rem, 100%);
       }
-      .ui-panel:focus,
-      .ui-video-box:focus {
+      .ui-panel:focus {
         outline: none;
       }
       /* Kopf: Marke des Spiels, Titel in Versalien, zweite Zeile */
@@ -921,24 +920,6 @@
         color: var(--accent);
         animation: hud-blink 1s steps(2) infinite;
       }
-      .ui-video-box {
-        position: absolute;
-        inset: 0;
-        background: #000;
-        outline: none;
-      }
-      .ui-video {
-        width: 100%;
-        height: 100%;
-        object-fit: contain;
-      }
-      .ui-video-loading {
-        position: absolute;
-        inset: auto 0 1rem;
-        text-align: center;
-        color: var(--text-dim);
-      }
-      .ui-screen[data-kind="video"],
       .ui-screen[data-kind="stage"] {
         padding: 0;
       }

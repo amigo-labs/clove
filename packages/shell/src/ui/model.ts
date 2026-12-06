@@ -125,7 +125,7 @@ export function stageItemCss(it: UiStageItem): string {
     out.push(
       `width:${px(it.w)}`,
       `height:${px(it.h)}`,
-      `transform:translate(${px(it.x)},${px(it.y)})`,
+      `transform:translate(${px(it.x)},${px(it.y)})${it.rotate ? ` rotate(${it.rotate.toFixed(2)}deg)` : ""}`,
       it.glow
         ? `background:radial-gradient(closest-side,${it.color},transparent)`
         : `background:${it.color}`,

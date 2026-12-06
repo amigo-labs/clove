@@ -18,7 +18,6 @@ import type {
   UiStageItem,
   UiText,
   UiValues,
-  UiVideo,
 } from "@clove/core";
 import { h } from "../dom";
 import {
@@ -279,8 +278,6 @@ export class UiHost implements GameUi {
         return this.confirm(s);
       case "notice":
         return this.notice(s);
-      case "video":
-        return this.video(s);
       case "stage":
         return this.stage(s);
     }
@@ -828,50 +825,6 @@ export class UiHost implements GameUi {
       stop: () => {
         cancelAnimationFrame(raf);
         clearTimeout(timer);
-      },
-    };
-  }
-
-  private video(s: UiVideo): View {
-    const video = h("video", { class: "ui-video", playsinline: true, preload: "auto" });
-    video.crossOrigin = "anonymous";
-    const loading = h("p", { class: "ui-video-loading" }, s.loading ?? "");
-    const el = h("div", { class: "ui-video-box" }, video, loading);
-    el.tabIndex = 0;
-    const audio = this.o.audio;
-    let source: MediaElementAudioSourceNode | undefined;
-    if (audio) {
-      try {
-        source = audio.context.createMediaElementSource(video);
-        source.connect(audio.music);
-      } catch {
-        // ohne Weiterleitung spielt das Element den Ton selbst
-      }
-    }
-    const done = () => this.reply("done");
-    video.addEventListener("playing", () => (loading.hidden = true));
-    video.addEventListener("ended", done);
-    video.addEventListener("error", done);
-    video.src = s.url;
-    video.play().catch(() => {
-      // Autoplay ohne Geste: stumm weiter, statt zu hängen
-      video.muted = true;
-      video.play().catch(done);
-    });
-    el.addEventListener("click", done);
-    return {
-      el,
-      focusables: () => [],
-      initial: el,
-      handle: (action) => {
-        if (action === "ok" || action === "back") done();
-        return true;
-      },
-      stop: () => {
-        video.pause();
-        video.removeAttribute("src");
-        video.load();
-        source?.disconnect();
       },
     };
   }

@@ -41,11 +41,11 @@ const item = (id: string) => `.ui-screen[data-kind=menu] .ui-item[data-id="${id}
 
 /** Fehler der Seite sammeln; `requestfailed` nur, solange das Netz da sein soll. */
 /**
- * Gestreamte Medien (Musik, Video): Chromium bricht eigene Anfragen ab und
+ * Gestreamte Medien (Musik, Tonspuren): Chromium bricht eigene Anfragen ab und
  * wechselt auf Range-Anfragen; das ist kein Fehler. HTTP-Fehler zählen weiter.
  */
 function media(url: string): boolean {
-  return /\.(ogg|webm)$/.test(url);
+  return url.endsWith(".ogg");
 }
 
 function watch(page: Page, label: string): void {
@@ -302,7 +302,7 @@ try {
     await Bun.write(`${process.env["SMOKE_SHOTS"]}/dovez-menu.png`, await menu.screenshot());
   await menu.close();
 
-  // 1b4. DoveZ mit Logos und Intro: die Content-Security-Policy darf Video und Musik nicht sperren
+  // 1b4. DoveZ mit Logos und Intro: die Content-Security-Policy darf die Musik nicht sperren
   const intro = await browser.newPage({ viewport: { width: 800, height: 600 } });
   watch(intro, "dovez-intro");
   await intro.goto(`${ORIGIN}/#/dovez`);
@@ -316,6 +316,20 @@ try {
   console.log(`dovez-intro: ${(logoLit * 100).toFixed(1)} % hell`);
   if (logoLit < 0.02) failures.push("dovez-intro: Logos nicht gezeichnet");
   await intro.close();
+
+  // 1b4a. Zwischensequenz (Sichtprüfung ohne Menü): die Bühne zeigt die nachgebaute Szene
+  const cut = await browser.newPage({ viewport: { width: 800, height: 600 } });
+  watch(cut, "dovez-cutscene");
+  await cut.goto(`${ORIGIN}/#/dovez?cutscene=skyfight&at=3`);
+  await cut.waitForSelector(".ui-stage-item", { timeout: 30_000 });
+  await cut.waitForTimeout(1500);
+  const cutShot = await cut.screenshot();
+  const cutLit = await litShare(cutShot, 0, 0, 800, 600);
+  console.log(`dovez-cutscene: ${(cutLit * 100).toFixed(1)} % hell`);
+  if (cutLit < 0.2) failures.push("dovez-cutscene: Szene nicht gezeichnet");
+  if (process.env["SMOKE_SHOTS"])
+    await Bun.write(`${process.env["SMOKE_SHOTS"]}/dovez-cutscene.png`, cutShot);
+  await cut.close();
 
   // 1b5. Osterei „LOV“ (Sichtprüfung ohne Menü): nach der Einblendung leuchten Punkte
   const love = await browser.newPage({ viewport: { width: 800, height: 600 } });

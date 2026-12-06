@@ -16,8 +16,7 @@ export type AssetKind =
   | "levelData"
   | "data"
   | "atlas"
-  | "binary"
-  | "video";
+  | "binary";
 
 export interface AssetSource {
   /** Pfad relativ zum Repo-Root, z. B. `original-dove/Data/Grafik/feinde1.spr`. */
@@ -99,15 +98,6 @@ export interface BinaryEntry extends ManifestEntryBase {
   readonly kind: "binary";
 }
 
-/** Video (WebM: VP9 + Opus), gestreamt, nie vorgeladen. */
-export interface VideoEntry extends ManifestEntryBase {
-  readonly kind: "video";
-  readonly width: number;
-  readonly height: number;
-  /** Dauer in Sekunden. */
-  readonly duration: number;
-}
-
 export type ManifestEntry =
   | ImageEntry
   | SoundEntry
@@ -116,8 +106,7 @@ export type ManifestEntry =
   | LevelDataEntry
   | DataEntry
   | AtlasEntry
-  | BinaryEntry
-  | VideoEntry;
+  | BinaryEntry;
 
 export interface Manifest {
   readonly version: typeof MANIFEST_VERSION;

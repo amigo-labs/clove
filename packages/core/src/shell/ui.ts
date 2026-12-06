@@ -222,14 +222,6 @@ export interface UiNotice extends UiBase {
   readonly until: "key" | "any" | "progress" | { readonly ms: number };
 }
 
-/** Video der Original-Assets (DoveZ). Antwort `{ id: "done" }` (zu Ende, Esc, Fehler). */
-export interface UiVideo extends UiBase {
-  readonly kind: "video";
-  readonly url: string;
-  /** Text bis das Video läuft. */
-  readonly loading?: string;
-}
-
 /**
  * Ein Element der Bühne (`UiStage`), in logischen Pixeln der Bühne. Die Shell
  * zeichnet jedes als HTML-Element: Bildausschnitt, Fläche bzw. Leuchtfleck, Text.
@@ -255,10 +247,12 @@ export type UiStageItem =
       readonly y: number;
       readonly w: number;
       readonly h: number;
-      /** CSS-Farbe. */
+      /** CSS-Farbe oder CSS-Verlauf. */
       readonly color: string;
       readonly alpha?: number;
       readonly add?: boolean;
+      /** Drehung um die Mitte in Grad. */
+      readonly rotate?: number;
       /** Weicher runder Fleck (zur Mitte deckend) statt einer Fläche. */
       readonly glow?: boolean;
     }
@@ -293,15 +287,7 @@ export interface UiStage extends UiBase {
   frame(ms: number): readonly UiStageItem[] | null;
 }
 
-export type UiScreen =
-  | UiMenu
-  | UiForm
-  | UiText
-  | UiInput
-  | UiConfirm
-  | UiNotice
-  | UiVideo
-  | UiStage;
+export type UiScreen = UiMenu | UiForm | UiText | UiInput | UiConfirm | UiNotice | UiStage;
 
 export interface UiReply {
   readonly id: string;

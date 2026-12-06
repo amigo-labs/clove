@@ -1159,8 +1159,10 @@ the fraction of image groups, in the port of the loaded bytes.
 800 × 600 1:1, sound 0 dB (independent of the music volume), silent without sound; ends
 at `CLng(Position) ≥ CLng(Dauer)` (up to 0.5 s before the last frame), abort only with
 Esc (immediately), then wait for release; no music. The intro (`introD/E.avi`, loose)
-runs only at the first menu start. Port: `<video>` as a Pixi texture, sound through the
-effect bus, `video=0` disables it.
+runs only at the first menu start. Port: no video; a self-built animation
+(`cutscenes/`, stage screen of the shell, composed from the 2D game graphics) plays for
+the length of the original sound track, which runs on the music bus; skippable with
+confirm/back/click; `video=0` disables it, `cutscene=<name>` (`at=<s>`) shows one alone.
 
 **Save screen** (`SaveGame` `0x541010`): the players' places via `AddHighscore`
 (2P: a tie puts player 1 behind player 2), background 4 (red plasma, fresh stars) and

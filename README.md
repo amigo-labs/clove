@@ -104,8 +104,9 @@ rules and saves; only the levels and the original animations run in the canvas
 (DoveZ logos, story intro and credits images from DOVE with
 HTML subtitles, easter egg, radio image). With the HTML HUD, the in-field texts
 are HTML too: tutorial and script texts, boss messages, the DoveZ
-key hint and the radio ticker. DoveZ videos are played by the shell as
-`<video>`. Controls everywhere: arrow keys (and the bound movement keys),
+key hint and the radio ticker. The DoveZ videos are replaced by self-built
+animations: stage scenes composed from the game's 2D graphics, playing the
+original video's sound track (`cutscene=<name>` shows one alone). Controls everywhere: arrow keys (and the bound movement keys),
 `Enter`/Space or the fire key to confirm, `Esc` to go back; plus
 mouse/touch and gamepad (D-pad, A/Start to confirm, B to go back).
 
