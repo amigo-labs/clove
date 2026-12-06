@@ -79,53 +79,41 @@ export function encodeOpus(wav: Uint8Array, o: OpusOptions): Promise<Uint8Array>
   );
 }
 
-interface VideoOptions {
-  /** VP9-Qualität (CRF, konstante Qualität ohne Bitratenziel). */
-  readonly crf: number;
+interface TrackOptions {
   readonly audioBitrate: number;
 }
 
-interface VideoResult {
+interface TrackResult {
   readonly bytes: Uint8Array;
-  readonly width: number;
-  readonly height: number;
+  readonly channels: number;
+  /** Dauer in Sekunden. */
   readonly duration: number;
 }
 
 /**
- * AVI (DivX 5 + MP3) → WebM (VP9 + Opus). Über Temp-Dateien, weil der
- * AVI-Demuxer den Index am Dateiende braucht. Nicht bitgenau reproduzierbar
- * (VP9 mit Threads) — Videos sind deshalb vom Hash-Gate ausgenommen.
+ * Tonspur einer Zwischensequenz: AVI (DivX 5 + MP3) → Ogg Opus, das Bild entfällt
+ * (die Sequenzen sind im Port HTML-Animationen). Über Temp-Dateien, weil der
+ * AVI-Demuxer den Index am Dateiende braucht.
  */
-export async function encodeVideo(avi: Uint8Array, o: VideoOptions): Promise<VideoResult> {
-  const dir = await mkdtemp(join(tmpdir(), "clove-video-"));
+export async function encodeTrack(avi: Uint8Array, o: TrackOptions): Promise<TrackResult> {
+  const dir = await mkdtemp(join(tmpdir(), "clove-track-"));
   try {
     const input = join(dir, "in.avi");
-    const output = join(dir, "out.webm");
+    const output = join(dir, "out.ogg");
     await writeFile(input, avi);
     await run([
       "-i",
       input,
-      "-c:v",
-      "libvpx-vp9",
-      "-crf",
-      String(o.crf),
-      "-b:v",
-      "0",
-      "-row-mt",
-      "1",
-      "-deadline",
-      "good",
-      "-cpu-used",
-      "2",
+      "-vn",
       "-c:a",
       "libopus",
       "-b:a",
       `${o.audioBitrate}k`,
       "-map_metadata",
       "-1",
+      ...BITEXACT,
       "-f",
-      "webm",
+      "ogg",
       output,
     ]);
     const probe = Bun.spawnSync([
@@ -133,24 +121,23 @@ export async function encodeVideo(avi: Uint8Array, o: VideoOptions): Promise<Vid
       "-v",
       "error",
       "-select_streams",
-      "v:0",
+      "a:0",
       "-show_entries",
-      "stream=width,height:format=duration",
+      "stream=channels:format=duration",
       "-of",
       "json",
       output,
     ]);
     const info = JSON.parse(new TextDecoder().decode(probe.stdout)) as {
-      streams: { width: number; height: number }[];
+      streams: { channels: number }[];
       format: { duration: string };
     };
     const stream = info.streams[0];
-    if (!stream) throw new Error("ffprobe: kein Videostrom");
+    if (!stream) throw new Error("ffprobe: keine Tonspur");
     return {
       bytes: new Uint8Array(await readFile(output)),
-      width: stream.width,
-      height: stream.height,
-      duration: Math.round(Number(info.format.duration) * 1000) / 1000,
+      channels: stream.channels,
+      duration: Number(info.format.duration),
     };
   } finally {
     await rm(dir, { recursive: true, force: true });

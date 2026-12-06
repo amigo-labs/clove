@@ -227,6 +227,15 @@ export function keyLabel(host: GameHost, action: number, set = 0): string {
   return code ? keyName(code) : "?";
 }
 
+/**
+ * Dauerfeuer (Einstellung der Shell): Feuer gilt als gehalten, solange der Beam
+ * nicht geladen wird.
+ */
+export function withAutofire(host: GameHost, input: PlayerInput): PlayerInput {
+  if (!host.autofire?.() || input.fire || input.beam) return input;
+  return { ...input, fire: true };
+}
+
 /** `TastePause`: Esc (am Pad Start). */
 export function pauseKey(host: GameHost): boolean {
   return host.keys.isDown("Escape");

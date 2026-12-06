@@ -1,5 +1,4 @@
 import { LoveLogic } from "./love";
-import { LoveScene } from "./loveScene";
 import type { AtlasJson, GameHost, GameInstance, UiImage, UiScreen } from "@clove/core";
 import { StreamPlayer } from "@clove/audio";
 import { dovezSlug, type PlayStep } from "@clove/formats";
@@ -10,16 +9,14 @@ import type { Carry } from "../sim/world";
 import { Campaign, type CampaignAction, languageVideo } from "./campaign";
 import { DEFAULT_CONFIG, type DovezConfig, loadConfig, saveConfig } from "./config";
 import { creditsScreen } from "./credits";
-import { FadeLogic, FadeScene } from "./fadeOut";
-import { atlasTexture } from "./gdi";
 import { parseHighscores, HIGHSCORE_KEY } from "./highscore";
-import { keyLabel, pauseKey } from "./input";
+import { keyLabel } from "./input";
+import { loadCutscene } from "./cutscenes";
 import { atlasSprites, dovezHud } from "./hud";
-import { type Lang, loadingText, resolveLang } from "./lang";
+import { resolveLang } from "./lang";
 import { type GameContext, LevelScene, levelBundles } from "./level";
 import { loadingNotice } from "./loadingScreen";
 import { type MenuResult, htmlMenu } from "./menu/htmlMenu";
-import { LogoGlitch, LogoShow, LogoTunnel } from "./menu/logos";
 import { MenuAudio } from "./menu/menuAudio";
 import { Mosaic } from "./mosaic";
 import { Profile } from "./profile";
@@ -27,6 +24,7 @@ import { EMPTY_SLOT, type SaveFile, parseSave, saveKey, saveLabel, slotLabels } 
 import { runSaveScreen, savePlaces } from "./saveScreen";
 import type { Scene } from "./scene";
 import { ScreenTargets } from "./screenTargets";
+import { intergeniesStage, loveStage, partnerLogoStage } from "./stages";
 
 /**
  * DoveZ spielen (M8) wie die Hauptschleife des Originals (`0x54E430`):
@@ -37,8 +35,8 @@ import { ScreenTargets } from "./screenTargets";
  * `load` geht es ohne Menü direkt ins Spiel (danach zur Shell). Befund:
  * `docs/measurements/dovez-runtime.md` („Kampagne“, „Hauptmenü“).
  *
- * Im Canvas laufen nur die Level, die Start-Logos und das Osterei. Menü,
- * Ladebild, Speicherbildschirm, Pause, Continue, Videos und Abspann sind
+ * Im Canvas laufen nur die Level. Start-Logos, Menü, Ladebild,
+ * Speicherbildschirm, Pause, Continue, Videos, Abspann und das Osterei sind
  * HTML-Bildschirme der Shell (`GameHost.ui`), gebaut aus den Texten und Bildern
  * des Originals.
  */
@@ -66,6 +64,9 @@ interface GameOptions {
   readonly intro: boolean;
   /** Sichtprüfung: Bildschirm gleich nach dem ersten Bild zeigen (nichts wird gespeichert). */
   readonly screen?: "continue" | "pause" | "save" | "credits" | "love" | undefined;
+  /** Sichtprüfung: nur die Zwischensequenz `video/<cutscene>`, ab `cutsceneAt` Sekunden. */
+  readonly cutscene?: string | undefined;
+  readonly cutsceneAt?: number | undefined;
   /** URL-Option `lang=de|en|ru`: Sprache erzwingen (sonst aus `host.locale`). */
   readonly lang?: string | undefined;
 }
@@ -95,26 +96,6 @@ interface Start {
   /** Einzellevel: Slug und Name. */
   readonly single?: { readonly slug: string; readonly name: string } | undefined;
   readonly step?: number | undefined;
-}
-
-/** Video der Original-Assets über die Shell; fehlt es, geht es gleich weiter. */
-async function playVideo(
-  host: GameHost,
-  id: string,
-  lang: Lang,
-  /** „Loading“, bis es läuft (Kampagne, nicht beim Intro). */
-  showLoading: boolean,
-  signal: AbortSignal,
-): Promise<void> {
-  if (!host.assets.has(id)) return;
-  await host.ui.show(
-    {
-      kind: "video",
-      url: host.assets.url(id),
-      ...(showLoading ? { loading: loadingText(lang).text } : {}),
-    },
-    signal,
-  );
 }
 
 export async function bootGame(host: GameHost, opts: GameOptions): Promise<GameInstance> {
@@ -160,6 +141,24 @@ export async function bootGame(host: GameHost, opts: GameOptions): Promise<GameI
   const screens = new AbortController();
   const show = (screen: UiScreen) => host.ui.show(screen, screens.signal);
   let music: StreamPlayer | undefined;
+  /** Schiffstyp der laufenden Kampagne, für das Schiff in den Zwischensequenzen. */
+  let shipType = opts.ship;
+
+  /**
+   * Zwischensequenz anstelle des Originalvideos `id`: die nachgebaute Animation
+   * als Bühne der Shell, dazu die Tonspur des Videos. Fehlt sie, geht es gleich weiter.
+   */
+  const playCutscene = async (id: string, at = 0) => {
+    const cut = await loadCutscene(host.assets, id, shipType, at);
+    if (!cut || disposed) return;
+    if (host.audio && at === 0) {
+      music ??= new StreamPlayer(host.audio.context, host.audio.music);
+      music.setVolume(DEFAULT_CONFIG.music / 100);
+      music.play(cut.track, false);
+    }
+    await show(cut.stage);
+    music?.stop();
+  };
   /** Die Level-Szene, solange sie lebt (auch im Speicherbildschirm). */
   let current: LevelScene | undefined;
 
@@ -177,8 +176,6 @@ export async function bootGame(host: GameHost, opts: GameOptions): Promise<GameI
         resolve();
       };
     });
-  /** Wie `run`, danach aufgeräumt. */
-  const play = (s: Scene): Promise<void> => run(s, () => s.destroy());
 
   /** Szene auf- oder abgebaut (Kinder der Stage): das nächste Bild zeichnen, auch ohne Schritt. */
   const takeStale = stageChanges(app.stage);
@@ -224,6 +221,7 @@ export async function bootGame(host: GameHost, opts: GameOptions): Promise<GameI
       config,
     };
     lastPlayers = players;
+    shipType = ship;
     lastNames = ctx.profile.names;
     lastIds = ctx.profile.ids;
     const campaign = new Campaign(steps, {
@@ -354,7 +352,7 @@ export async function bootGame(host: GameHost, opts: GameOptions): Promise<GameI
           action = campaign.next(lang);
           break;
         case "video":
-          if (opts.videos) await playVideo(host, action.id, lang, true, screens.signal);
+          if (opts.videos) await playCutscene(action.id);
           action = campaign.next(lang);
           break;
         case "credits":
@@ -373,7 +371,7 @@ export async function bootGame(host: GameHost, opts: GameOptions): Promise<GameI
 
   /** Outro, Abspann mit dem Originalbild, Musik aus. */
   const credits = async (outro: string) => {
-    if (opts.videos) await playVideo(host, outro, lang, true, screens.signal);
+    if (opts.videos) await playCutscene(outro);
     if (disposed) return;
     const logoAtlas = await host.assets.json<AtlasJson>("atlas/logo");
     if (host.audio) {
@@ -388,30 +386,21 @@ export async function bootGame(host: GameHost, opts: GameOptions): Promise<GameI
     music?.stop();
   };
 
-  /** Die drei Start-Logos (`ShowLogo`). */
+  /** Die drei Start-Logos (`ShowLogo`) als Bühnen der Shell; Esc überspringt je eines. */
   const logos = async () => {
     const atlas = await host.assets.json<AtlasJson>("atlas/logo");
-    await textures.load(atlas.pages);
-    const logo = (key: string) => atlasTexture(textures, atlas, key);
-    const noise = atlasTexture(textures, standart, "noise");
-    const esc = () => pauseKey(host);
+    const logo = atlasSprites(host.assets, atlas);
     const intergenies = logo("logo_intergenies");
     if (intergenies) {
       menuAudio?.play("logo", DEFAULT_CONFIG.sfx);
-      await play(new LogoGlitch(host, app, targets, intergenies, noise, rnd));
-      await play(new LogoShow(host, app, intergenies, 42, 30, 0, rnd));
-      await play(new FadeScene(app, targets, new FadeLogic(0, rnd), esc));
+      const noise = atlasSprites(host.assets, standart)("noise");
+      await show(intergeniesStage(intergenies, noise, rnd, () => menuAudio?.stop("logo")));
       menuAudio?.stop("logo");
-      intergenies.destroy(false);
     }
     for (const key of ["logo_toxeen", "logo_clockwork"]) {
-      const t = logo(key);
-      if (!t) continue;
-      await play(new LogoShow(host, app, t, 40, 30, 1, rnd));
-      await play(new LogoTunnel(host, app, targets, t));
-      t.destroy(false);
+      const sprite = logo(key);
+      if (sprite && !disposed) await show(partnerLogoStage(sprite, rnd));
     }
-    noise?.destroy(false);
   };
 
   /** Ein Aufruf von `MenuLoop` als HTML-Menü, mit `intro.ogg` in Schleife. */
@@ -450,14 +439,14 @@ export async function bootGame(host: GameHost, opts: GameOptions): Promise<GameI
   };
 
   /** Das Osterei (`0x546C30`), auch ohne Menü zur Sichtprüfung. */
-  const love = () => play(new LoveScene(host, app, textures, standart, new LoveLogic(rnd)));
+  const love = () =>
+    show(loveStage(new LoveLogic(rnd), atlasSprites(host.assets, standart)("glitzer")));
 
   const menuFlow = async () => {
     if (disposed) return;
     if (opts.intro) {
       await logos();
-      if (opts.videos)
-        await playVideo(host, languageVideo("intro", lang), lang, false, screens.signal);
+      if (opts.videos) await playCutscene(languageVideo("intro", lang));
     }
     for (;;) {
       if (disposed) return;
@@ -466,7 +455,6 @@ export async function bootGame(host: GameHost, opts: GameOptions): Promise<GameI
       if (r.kind === "love") {
         // „lov“ im Hauptmenü (`0x546C30`): Osterei, danach wie „Exit“ zurück zur Shell
         await love();
-        await play(new FadeScene(app, targets, new FadeLogic(0, rnd)));
         return;
       }
       if (r.kind === "load") {
@@ -497,6 +485,10 @@ export async function bootGame(host: GameHost, opts: GameOptions): Promise<GameI
       await love();
       return;
     }
+    if (opts.cutscene !== undefined) {
+      await playCutscene(`video/${opts.cutscene}`, opts.cutsceneAt);
+      return;
+    }
     const saved =
       opts.load !== undefined ? parseSave(host.storage.get(saveKey(opts.load))) : undefined;
     await runCampaign(
@@ -515,7 +507,8 @@ export async function bootGame(host: GameHost, opts: GameOptions): Promise<GameI
     opts.level !== undefined ||
     opts.step !== undefined ||
     opts.load !== undefined ||
-    opts.screen !== undefined;
+    opts.screen !== undefined ||
+    opts.cutscene !== undefined;
   void (direct ? directFlow() : menuFlow())
     .catch((e: unknown) => console.error(e))
     .finally(() => {

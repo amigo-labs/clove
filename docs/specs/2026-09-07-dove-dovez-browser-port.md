@@ -42,7 +42,7 @@ records the findings and the build plan.
 | Game logic | **TypeScript** |
 | Order | **DOVE first**, DoveZ as the second stage |
 | Tracker music | **`libopenmpt.js` at runtime** (~4 MB of modules instead of 60–100 MB OGG) |
-| DoveZ videos | **VP9/WebM** |
+| DoveZ videos | **rebuilt as HTML animations** from the game graphics; only the sound track is kept (Ogg Opus) |
 | Asset storage | **Normal Git blobs** (no LFS) |
 | Repo visibility | **private** |
 | Reference recordings | available — the originals already run on the machine |
@@ -218,7 +218,8 @@ Not in the script and therefore bonus content: `Level8-1 Jungle`,
   *(M8: the pipeline takes over D/E/R as `radio/<slug>` = `{ de, en, ru }`;
   Russian is subtitles only, see `docs/measurements/dovez-runtime.md`.)*
 - **Video:** DivX 5 (`dx50`, MPEG-4 ASP) + MP3, 800×600, 3,2 Mbit/s. No browser
-  plays MPEG-4 ASP — transcoding is mandatory.
+  plays MPEG-4 ASP. *(Later decision: the videos are not shipped; each is rebuilt as an
+  animation from the 2D game graphics and keeps only its sound track.)*
 
 ### Level script `<Level>.dat` — largely decoded
 
@@ -383,7 +384,7 @@ A CLI under Bun: `assets:build`, `assets:check`, `assets:verify`,
 | DoveZ WAVs (243, 107 MB) | **Opus** 48 kbit mono (voice) / 64 kbit (SFX) → ~6–9 MB | PCM is ruled out at 107 MB. All SFX are fully decoded into `AudioBuffer`, so the Opus latency is irrelevant |
 | XM/IT (3,8 MB) | **unchanged**, `libopenmpt.js` at runtime | a factor of 15 smaller than a pre-render, seamless loops natively, original files stay untouched |
 | DoveZ music (20 OGG, 61 MB) | **unchanged**, streamed | Vorbis is browser-native; no reason for a generation loss. Streaming via `MediaElementAudioSourceNode` — `decodeAudioData` would inflate 61 MB to ~600 MB PCM in RAM |
-| DivX AVI (14, 193 MB) | **VP9/WebM** (~25 MB) | no browser plays MPEG-4 ASP |
+| DivX AVI (14, 193 MB) | **sound track only, Ogg Opus** (3 MB) | the picture is rebuilt as an animation from the game graphics (`game-dovez/src/game/cutscenes`) |
 | level `.dat` | **JSON + binary sidecars** | contours as an `Int16Array` blob, not as JSON — that would be millions of numbers. *(M2)* layout: `docs/formats/dove-assets.md` |
 
 **Atlas packing: no for DOVE, yes for DoveZ.** That follows from the data, not
@@ -547,9 +548,16 @@ export file (`amigo-clove-save`, version 1, migration chain) is defined by
 ### Optional modernizations
 
 *(after M9)* Additions over the original follow three rules: **can be turned off**,
-**default original** (exceptions: HUD, scaling, pointer and the menus as HTML, which replace the original menus — the pointer only takes effect once the mouse or finger uses it, arrow keys take over at any time) and **bit-identical
+**default original** (exceptions: HUD, scaling, pointer, simple controls with auto-fire and the menus as HTML, which replace the original menus — the pointer only takes effect once the mouse or finger uses it, arrow keys take over at any time) and **bit-identical
 simulation without the addition**, i.e. unchanged reference replays and level hashes.
 
+- **Simple controls** *(default, configurable under Settings → Controls and Key
+  bindings):* the key preset `simple` (arrows or WASD, space fires, shift charges
+  the beam, the remaining actions around WASD) is the first preset of both games
+  and thus the default; `arrows` (original) and `wasd` remain selectable, as do
+  custom keys. `GameHost.autofire` (setting „Auto-fire", default on) holds fire
+  in the level as long as the beam is not charging; it is part of the input like
+  any key, so replays and level hashes are unaffected.
 - **Pointer:** `GameHost.pointer` (mouse/touch in logical canvas pixels),
   `PointerSteer` in `@clove/core` turns that into target and keys per tick. The target
   is part of the input and thus of the simulation: DOVE carries it in bits
@@ -583,15 +591,19 @@ simulation without the addition**, i.e. unchanged reference replays and level ha
   highscores, name entry, load/save, loading screen, Get Ready, Pause,
   Continue, Credits, NEO-ARTS logo — the game describes as data (`UiScreen`
   in `core/src/shell/ui.ts`: menu, form, text, input, query, note,
-  video) and waits with `GameHost.ui.show()` for the answer; the shell
+  video, stage) and waits with `GameHost.ui.show()` for the answer; the shell
   draws generic HTML building blocks and knows no game-specific pages.
   Launcher, settings, loading screen and error pages of the shell are
   the same building blocks (`UiHost` on a page instead of over the canvas).
   Flow, rules (score factor, unlocks, campaign) and
-  save formats stay in the game and unchanged. In the canvas remain the
-  levels and the original animations (DoveZ logos, story intro and
-  credits images from DOVE, easter egg „LOV", radio image); DoveZ videos are played by the
-  shell as `<video>`. As long as a screen is open, the game sees no
+  save formats stay in the game and unchanged. In the canvas remain only the
+  levels (with the radio image). The original animations outside the levels —
+  DoveZ start logos, story intro and outro slides from DOVE, easter egg „LOV" —
+  are a `UiStage`: the game keeps flow, tick rate and `Rnd` sequence and returns
+  per display frame a list of elements (image crop, fill/glow, text) that the
+  shell draws as absolutely positioned HTML elements on a board of fixed logical
+  size; feedback effects of the originals (grid warp, zoom tunnel, fade-out) are
+  approximated. The DoveZ videos are stage screens too: self-built animations from the 2D game graphics, as long as the original sound track, which plays on the music bus. As long as a screen is open, the game sees no
   keys and no pointer, and afterwards a key counts only after it is released.
   Level simulation, replays and level hashes are not affected by this.
 - **One unified look for both games:** a design system (CSS tokens in

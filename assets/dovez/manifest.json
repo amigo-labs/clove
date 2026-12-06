@@ -5168,294 +5168,308 @@
       "bundles": [
         "video/escape"
       ],
-      "kind": "video",
-      "file": "video/escape.7cd6bfe4.webm",
-      "bytes": 2436020,
-      "sha256": "7cd6bfe4c1529cdb0f4559f3f812c614244fceede4f179a7509c26e73aff2792",
+      "kind": "sound",
+      "file": "video/escape.be837f83.ogg",
+      "bytes": 134057,
+      "sha256": "be837f83ac16ba1d24ad4b577dddfa13e92f8ece80e14ba16d222286f41ddd62",
       "sources": [
         {
           "path": "original-dovez/Data/Video.d2p",
           "sha256": "a1354b9d1c9c2abfa472bfd6c46f6f148e1c4106a10fc26ab6d03b3cad496c4d"
         }
       ],
-      "optionsHash": "a2832ef0b63ffb98",
-      "converterVersion": 1,
-      "width": 800,
-      "height": 600,
-      "duration": 25.085
+      "optionsHash": "899a297ce939d294",
+      "converterVersion": 2,
+      "format": "opus",
+      "sampleRate": 48000,
+      "channels": 2,
+      "frames": 1205160
     },
     {
       "id": "video/introd",
       "bundles": [
         "video/introd"
       ],
-      "kind": "video",
-      "file": "video/introd.52c61574.webm",
-      "bytes": 4104551,
-      "sha256": "52c61574986784a2497f5aa3ba9900de1e97735a2481694be9a2f4dbacca554b",
+      "kind": "sound",
+      "file": "video/introd.86cbc596.ogg",
+      "bytes": 721402,
+      "sha256": "86cbc5963549f5edc0d0818d05ad3324576ca15bf24993eff738ae25a235b22d",
       "sources": [
         {
           "path": "original-dovez/Data/Video/IntroD.avi",
           "sha256": "c545772211aa81a5865700f10f662f136f1ebe587faf1c44ad2ed25aac44e9bc"
         }
       ],
-      "optionsHash": "a2832ef0b63ffb98",
-      "converterVersion": 1,
-      "width": 800,
-      "height": 600,
-      "duration": 118.917
+      "optionsHash": "899a297ce939d294",
+      "converterVersion": 2,
+      "format": "opus",
+      "sampleRate": 48000,
+      "channels": 2,
+      "frames": 5708520
     },
     {
       "id": "video/introe",
       "bundles": [
         "video/introe"
       ],
-      "kind": "video",
-      "file": "video/introe.18823d5a.webm",
-      "bytes": 3693537,
-      "sha256": "18823d5ad0ed80a944ccc39aa676dbf8033aa697d8602d50fd1b97ba84c02fa8",
+      "kind": "sound",
+      "file": "video/introe.963a572d.ogg",
+      "bytes": 750607,
+      "sha256": "963a572dc5d65b4af0a75987246a7d698d2b7e337140ed32551de2b67d459d91",
       "sources": [
         {
           "path": "original-dovez/Data/Video/IntroE.avi",
           "sha256": "c626e216042f751e9748fb61102190bda16d2dc5c78e19b943a791b2ed749929"
         }
       ],
-      "optionsHash": "a2832ef0b63ffb98",
-      "converterVersion": 1,
-      "width": 800,
-      "height": 600,
-      "duration": 123.166
+      "optionsHash": "899a297ce939d294",
+      "converterVersion": 2,
+      "format": "opus",
+      "sampleRate": 48000,
+      "channels": 2,
+      "frames": 5892840
     },
     {
       "id": "video/midtown_madness",
       "bundles": [
         "video/midtown_madness"
       ],
-      "kind": "video",
-      "file": "video/midtown_madness.0aa6796d.webm",
-      "bytes": 286907,
-      "sha256": "0aa6796d53335272aafc8c55103cb6d4daaa9cda8d877f929a42a250f7d3ff1c",
+      "kind": "sound",
+      "file": "video/midtown_madness.78e877f6.ogg",
+      "bytes": 67736,
+      "sha256": "78e877f6b84dd783d2fc40c58f0002be859dea683fd1bf692d693edc1e171c53",
       "sources": [
         {
           "path": "original-dovez/Data/Video.d2p",
           "sha256": "a1354b9d1c9c2abfa472bfd6c46f6f148e1c4106a10fc26ab6d03b3cad496c4d"
         }
       ],
-      "optionsHash": "a2832ef0b63ffb98",
-      "converterVersion": 1,
-      "width": 800,
-      "height": 600,
-      "duration": 11.972
+      "optionsHash": "899a297ce939d294",
+      "converterVersion": 2,
+      "format": "opus",
+      "sampleRate": 48000,
+      "channels": 2,
+      "frames": 575400
     },
     {
       "id": "video/missing_in_space",
       "bundles": [
         "video/missing_in_space"
       ],
-      "kind": "video",
-      "file": "video/missing_in_space.2ce91a8d.webm",
-      "bytes": 689877,
-      "sha256": "2ce91a8db17159dc9f3854f752cab7e87ab1bc51af435f88b6384a719db47754",
+      "kind": "sound",
+      "file": "video/missing_in_space.e14d91dc.ogg",
+      "bytes": 80464,
+      "sha256": "e14d91dc2f3f62e7d9ae7ea86f7c9abafaecc3c8c4eb35879e9f35341879a55b",
       "sources": [
         {
           "path": "original-dovez/Data/Video.d2p",
           "sha256": "a1354b9d1c9c2abfa472bfd6c46f6f148e1c4106a10fc26ab6d03b3cad496c4d"
         }
       ],
-      "optionsHash": "a2832ef0b63ffb98",
-      "converterVersion": 1,
-      "width": 800,
-      "height": 600,
-      "duration": 14.088
+      "optionsHash": "899a297ce939d294",
+      "converterVersion": 2,
+      "format": "opus",
+      "sampleRate": 48000,
+      "channels": 2,
+      "frames": 677160
     },
     {
       "id": "video/outro2d",
       "bundles": [
         "video/outro2d"
       ],
-      "kind": "video",
-      "file": "video/outro2d.5602fc06.webm",
-      "bytes": 1942966,
-      "sha256": "5602fc06e402d23b8f4f43fecd1a5d04c0617070cba08071981ce14c283ec713",
+      "kind": "sound",
+      "file": "video/outro2d.58f44b43.ogg",
+      "bytes": 244299,
+      "sha256": "58f44b43c8398340cf3efed9169ef88d2574a1265794fe60449b680419722036",
       "sources": [
         {
           "path": "original-dovez/Data/Video.d2p",
           "sha256": "a1354b9d1c9c2abfa472bfd6c46f6f148e1c4106a10fc26ab6d03b3cad496c4d"
         }
       ],
-      "optionsHash": "a2832ef0b63ffb98",
-      "converterVersion": 1,
-      "width": 800,
-      "height": 600,
-      "duration": 46.088
+      "optionsHash": "899a297ce939d294",
+      "converterVersion": 2,
+      "format": "opus",
+      "sampleRate": 48000,
+      "channels": 2,
+      "frames": 2213160
     },
     {
       "id": "video/outro2e",
       "bundles": [
         "video/outro2e"
       ],
-      "kind": "video",
-      "file": "video/outro2e.f97fe60b.webm",
-      "bytes": 1635138,
-      "sha256": "f97fe60b1c115968efda0a334793344e9a686d772fffb624db0327b56158b5cf",
+      "kind": "sound",
+      "file": "video/outro2e.c75dba41.ogg",
+      "bytes": 243596,
+      "sha256": "c75dba41fae5a2a9ae0848bf03358bb981188a9442bf7b710f0e00baa33256e3",
       "sources": [
         {
           "path": "original-dovez/Data/Video.d2p",
           "sha256": "a1354b9d1c9c2abfa472bfd6c46f6f148e1c4106a10fc26ab6d03b3cad496c4d"
         }
       ],
-      "optionsHash": "a2832ef0b63ffb98",
-      "converterVersion": 1,
-      "width": 800,
-      "height": 600,
-      "duration": 46.088
+      "optionsHash": "899a297ce939d294",
+      "converterVersion": 2,
+      "format": "opus",
+      "sampleRate": 48000,
+      "channels": 2,
+      "frames": 2213160
     },
     {
       "id": "video/outrod",
       "bundles": [
         "video/outrod"
       ],
-      "kind": "video",
-      "file": "video/outrod.b67a9f7d.webm",
-      "bytes": 1666582,
-      "sha256": "b67a9f7dde1ca2f7ad0892eda6c2a7cce2a7e783958afc8a438f5c9cf9b8317a",
+      "kind": "sound",
+      "file": "video/outrod.38796c7e.ogg",
+      "bytes": 209217,
+      "sha256": "38796c7e08fc4d7fb9c9b75d76adf629aae49d9d991df97fdd436d305061f968",
       "sources": [
         {
           "path": "original-dovez/Data/Video.d2p",
           "sha256": "a1354b9d1c9c2abfa472bfd6c46f6f148e1c4106a10fc26ab6d03b3cad496c4d"
         }
       ],
-      "optionsHash": "a2832ef0b63ffb98",
-      "converterVersion": 1,
-      "width": 800,
-      "height": 600,
-      "duration": 34.855
+      "optionsHash": "899a297ce939d294",
+      "converterVersion": 2,
+      "format": "opus",
+      "sampleRate": 48000,
+      "channels": 2,
+      "frames": 1673640
     },
     {
       "id": "video/outroe",
       "bundles": [
         "video/outroe"
       ],
-      "kind": "video",
-      "file": "video/outroe.1ce93c74.webm",
-      "bytes": 1019985,
-      "sha256": "1ce93c7447751d6f5be06607466b010e339a1152cecdf1db6760b3c2969a56ff",
+      "kind": "sound",
+      "file": "video/outroe.0f32471a.ogg",
+      "bytes": 202851,
+      "sha256": "0f32471a50bc5bfc88e1de0c11568559898aa4189341b4ed3902d10b783f50ec",
       "sources": [
         {
           "path": "original-dovez/Data/Video.d2p",
           "sha256": "a1354b9d1c9c2abfa472bfd6c46f6f148e1c4106a10fc26ab6d03b3cad496c4d"
         }
       ],
-      "optionsHash": "a2832ef0b63ffb98",
-      "converterVersion": 1,
-      "width": 800,
-      "height": 600,
-      "duration": 34.881
+      "optionsHash": "899a297ce939d294",
+      "converterVersion": 2,
+      "format": "opus",
+      "sampleRate": 48000,
+      "channels": 2,
+      "frames": 1674600
     },
     {
       "id": "video/skyfight",
       "bundles": [
         "video/skyfight"
       ],
-      "kind": "video",
-      "file": "video/skyfight.d3d8e242.webm",
-      "bytes": 518343,
-      "sha256": "d3d8e242e2a71acac900e085a9373960798cc03c0111e213fbf1b83260fdf04a",
+      "kind": "sound",
+      "file": "video/skyfight.f574a520.ogg",
+      "bytes": 64540,
+      "sha256": "f574a520d0e22a9c1e4bbe8fc540a9941e5993a2b7e568c6d9a7232953b54ae7",
       "sources": [
         {
           "path": "original-dovez/Data/Video.d2p",
           "sha256": "a1354b9d1c9c2abfa472bfd6c46f6f148e1c4106a10fc26ab6d03b3cad496c4d"
         }
       ],
-      "optionsHash": "a2832ef0b63ffb98",
-      "converterVersion": 1,
-      "width": 800,
-      "height": 600,
-      "duration": 12
+      "optionsHash": "899a297ce939d294",
+      "converterVersion": 2,
+      "format": "opus",
+      "sampleRate": 48000,
+      "channels": 2,
+      "frames": 549480
     },
     {
       "id": "video/take_3",
       "bundles": [
         "video/take_3"
       ],
-      "kind": "video",
-      "file": "video/take_3.64eeb15f.webm",
-      "bytes": 541579,
-      "sha256": "64eeb15f65a5847441f7a7c467e00afe3a3bbfaa5084abc4bd0c6186cd6bb445",
+      "kind": "sound",
+      "file": "video/take_3.904b79ba.ogg",
+      "bytes": 97788,
+      "sha256": "904b79ba81441df04ee5e80acbc77887a00a9dc15bd70d1ae2b588b20c812b09",
       "sources": [
         {
           "path": "original-dovez/Data/Video.d2p",
           "sha256": "a1354b9d1c9c2abfa472bfd6c46f6f148e1c4106a10fc26ab6d03b3cad496c4d"
         }
       ],
-      "optionsHash": "a2832ef0b63ffb98",
-      "converterVersion": 1,
-      "width": 800,
-      "height": 600,
-      "duration": 17.6
+      "optionsHash": "899a297ce939d294",
+      "converterVersion": 2,
+      "format": "opus",
+      "sampleRate": 48000,
+      "channels": 2,
+      "frames": 845160
     },
     {
       "id": "video/take_6",
       "bundles": [
         "video/take_6"
       ],
-      "kind": "video",
-      "file": "video/take_6.d311012d.webm",
-      "bytes": 343916,
-      "sha256": "d311012d901904a7f984eb73ba929e320c52d7894506af2e4ef2fc28819a093a",
+      "kind": "sound",
+      "file": "video/take_6.b5f63dda.ogg",
+      "bytes": 103288,
+      "sha256": "b5f63dda228d4dbfc039d44231600e27b2b31cc12335ec8e5340128f66421b11",
       "sources": [
         {
           "path": "original-dovez/Data/Video.d2p",
           "sha256": "a1354b9d1c9c2abfa472bfd6c46f6f148e1c4106a10fc26ab6d03b3cad496c4d"
         }
       ],
-      "optionsHash": "a2832ef0b63ffb98",
-      "converterVersion": 1,
-      "width": 800,
-      "height": 600,
-      "duration": 18.006
+      "optionsHash": "899a297ce939d294",
+      "converterVersion": 2,
+      "format": "opus",
+      "sampleRate": 48000,
+      "channels": 2,
+      "frames": 865320
     },
     {
       "id": "video/take_7",
       "bundles": [
         "video/take_7"
       ],
-      "kind": "video",
-      "file": "video/take_7.00b6128e.webm",
-      "bytes": 448292,
-      "sha256": "00b6128ee445da8c01c4803044d34d237ce3827ee1c26c80806ae8a13a68a41e",
+      "kind": "sound",
+      "file": "video/take_7.f3db0863.ogg",
+      "bytes": 73399,
+      "sha256": "f3db086310889016109df9a3bb4b7db4440e3bce47db5800cd1bdd6138c63aea",
       "sources": [
         {
           "path": "original-dovez/Data/Video.d2p",
           "sha256": "a1354b9d1c9c2abfa472bfd6c46f6f148e1c4106a10fc26ab6d03b3cad496c4d"
         }
       ],
-      "optionsHash": "a2832ef0b63ffb98",
-      "converterVersion": 1,
-      "width": 800,
-      "height": 600,
-      "duration": 13.043
+      "optionsHash": "899a297ce939d294",
+      "converterVersion": 2,
+      "format": "opus",
+      "sampleRate": 48000,
+      "channels": 2,
+      "frames": 627240
     },
     {
       "id": "video/take_8",
       "bundles": [
         "video/take_8"
       ],
-      "kind": "video",
-      "file": "video/take_8.d4b62a13.webm",
-      "bytes": 534551,
-      "sha256": "d4b62a130d589eeccd0ebcfa51f5bb3347daf0164010aab5516ec29be284e2ab",
+      "kind": "sound",
+      "file": "video/take_8.fa18bac3.ogg",
+      "bytes": 87837,
+      "sha256": "fa18bac33551acf980ed543674a332a07bf9e8dcc375fedf04f8145014ff6b29",
       "sources": [
         {
           "path": "original-dovez/Data/Video.d2p",
           "sha256": "a1354b9d1c9c2abfa472bfd6c46f6f148e1c4106a10fc26ab6d03b3cad496c4d"
         }
       ],
-      "optionsHash": "a2832ef0b63ffb98",
-      "converterVersion": 1,
-      "width": 800,
-      "height": 600,
-      "duration": 15.054
+      "optionsHash": "899a297ce939d294",
+      "converterVersion": 2,
+      "format": "opus",
+      "sampleRate": 48000,
+      "channels": 2,
+      "frames": 723240
     },
     {
       "id": "voice/epilog/epilog10_en",

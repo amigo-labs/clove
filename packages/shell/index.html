@@ -521,21 +521,6 @@
         display: none;
       }
       /* Untertitel der Original-Animationen (Abspann-Story) unten im Spielbild */
-      .ui-caption {
-        position: absolute;
-        left: var(--game-x);
-        width: var(--game-w);
-        top: calc(var(--game-y) + var(--game-h) - 2.4em);
-        margin: 0;
-        text-align: center;
-        color: var(--text);
-        font-weight: 600;
-        text-shadow: 0 1px 3px #000;
-        pointer-events: none;
-      }
-      .stage[data-ui] .ui-caption {
-        display: none;
-      }
       .ui-root:empty {
         display: none;
       }
@@ -594,8 +579,7 @@
       .ui-screen[data-kind="menu"] .ui-panel:not(:has(.ui-body.split, .ui-items[data-grid])) {
         width: min(36rem, 100%);
       }
-      .ui-panel:focus,
-      .ui-video-box:focus {
+      .ui-panel:focus {
         outline: none;
       }
       /* Kopf: Marke des Spiels, Titel in Versalien, zweite Zeile */
@@ -936,25 +920,36 @@
         color: var(--accent);
         animation: hud-blink 1s steps(2) infinite;
       }
-      .ui-video-box {
+      .ui-screen[data-kind="stage"] {
+        padding: 0;
+      }
+      .ui-stage {
         position: absolute;
         inset: 0;
         background: #000;
         outline: none;
+        overflow: hidden;
+        cursor: pointer;
       }
-      .ui-video {
-        width: 100%;
-        height: 100%;
-        object-fit: contain;
-      }
-      .ui-video-loading {
+      .ui-stage-board {
         position: absolute;
-        inset: auto 0 1rem;
-        text-align: center;
-        color: var(--text-dim);
+        left: 50%;
+        top: 50%;
+        transform-origin: 50% 50%;
+        transform: translate(-50%, -50%);
+        overflow: hidden;
+        isolation: isolate;
       }
-      .ui-screen[data-kind="video"] {
-        padding: 0;
+      .ui-stage-item {
+        position: absolute;
+        left: 0;
+        top: 0;
+        transform-origin: 50% 50%;
+        background-repeat: no-repeat;
+        image-rendering: pixelated;
+        white-space: nowrap;
+        line-height: 1;
+        will-change: transform;
       }
       #error {
         position: fixed;

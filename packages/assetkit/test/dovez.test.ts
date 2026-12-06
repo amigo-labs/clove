@@ -99,17 +99,17 @@ describe("volatile Jobs", () => {
         options: {},
         converterVersion: 1,
         volatile: true,
-        outputs: [{ id: "video/a", kind: "video", ext: "webm", bundles: ["video/a"] }],
+        outputs: [{ id: "video/a", kind: "sound", ext: "ogg", bundles: ["video/a"] }],
         run: async () => {
           runs++;
           // nicht reproduzierbar: jeder Lauf andere Bytes
           return [
             {
               id: "video/a",
-              kind: "video",
-              ext: "webm",
+              kind: "sound",
+              ext: "ogg",
               bytes: new TextEncoder().encode(`lauf ${runs}`),
-              meta: { width: 1, height: 1, duration: 1 },
+              meta: { format: "opus", sampleRate: 48000, channels: 2, frames: 1 },
             },
           ];
         },

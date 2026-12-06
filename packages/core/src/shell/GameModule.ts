@@ -125,6 +125,11 @@ export interface GameHost {
    * Leer ohne Belegung.
    */
   readonly boundKeys?: (action: string) => readonly BoundKey[];
+  /**
+   * Dauerfeuer (Einstellung der Shell, live gelesen): im Level gilt Feuer als gehalten,
+   * solange der Beam nicht geladen wird. Teil der Eingabe wie jede Taste.
+   */
+  readonly autofire?: () => boolean;
   /** Monotone Zeit in ms (`performance.now` im Browser). */
   now(): number;
   /** HTML-Bildschirme der Shell für alles außerhalb der Level (Menüs, Pause, Continue …). */

@@ -32,6 +32,8 @@ export interface Settings {
   readonly scanlines: boolean;
   /** Maus und Touch steuern das Schiff (Erweiterung; ohne Zeigerbewegung wie das Original). */
   readonly pointer: boolean;
+  /** Dauerfeuer: das Schiff feuert im Level von selbst (Erweiterung, Vorgabe an). */
+  readonly autofire: boolean;
   /** HUD der Shell (Vorgabe) oder das Original-HUD im Spielbild. */
   readonly hud: HudMode;
   /** Tastenbelegung je Spiel: Vorlage oder eigene Tasten (fehlt = Original). */
@@ -56,6 +58,7 @@ export const DEFAULT_SETTINGS: Settings = {
   resolution: "original",
   scanlines: false,
   pointer: true,
+  autofire: true,
   hud: "modern",
   keybindings: {},
 };
@@ -156,6 +159,7 @@ export function sanitizeSettings(
     resolution: RESOLUTIONS.find((m) => m === r["resolution"]) ?? d.resolution,
     scanlines: typeof r["scanlines"] === "boolean" ? r["scanlines"] : d.scanlines,
     pointer: typeof r["pointer"] === "boolean" ? r["pointer"] : d.pointer,
+    autofire: typeof r["autofire"] === "boolean" ? r["autofire"] : d.autofire,
     hud: HUD_MODES.find((m) => m === r["hud"]) ?? d.hud,
     keybindings: keybindings(r["keybindings"], r["keymap"], layouts),
   };

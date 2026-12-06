@@ -46,8 +46,7 @@ import {
 } from "./menus";
 import { type FlowEnv, type Screen, rndFloat } from "./screen";
 import { GameScreen, type TickRecorder } from "./screens/GameScreen";
-import { IntroScreen } from "./screens/IntroScreen";
-import { OutroScreen } from "./screens/OutroScreen";
+import { type StageEnv, introStage, outroStage } from "./stages";
 
 const CONFIG_KEY = "config";
 const HIGHSCORE_KEY = "highscores";
@@ -172,15 +171,6 @@ export class Flow {
     });
   }
 
-  /** Zeigt einen Bildschirm und gibt ihn danach frei. */
-  private async run<R>(screen: Screen<R>): Promise<R> {
-    try {
-      return await this.show(screen);
-    } finally {
-      this.release(screen);
-    }
-  }
-
   /** Bildschirm verwalten, der über mehrere `show()` lebt (Spiel während Continue). */
   private own<S extends Screen<unknown>>(screen: S): S {
     this.live.add(screen);
@@ -294,8 +284,7 @@ export class Flow {
     const ui = env.host.ui;
     switch (name) {
       case "intro":
-        this.music("music/intro");
-        await this.run(new IntroScreen(env, await env.host.assets.json<DoveIntro>("data/intro")));
+        await this.intro();
         break;
       case "getready":
         this.music(this.levelMusic(1));
@@ -333,9 +322,29 @@ export class Flow {
     }
   }
 
-  /** Abspann (`ShowOutro`): Story im Original, danach die Credits als HTML. */
+  /** Was die Bühnen (Intro, Abspann) vom Ablauf brauchen. */
+  private stageEnv(): StageEnv {
+    const { audio, rnd } = this.env;
+    return {
+      sprite: this.sprite,
+      effect: (name) => audio?.effect(name),
+      below: (n) => rnd.below(n),
+    };
+  }
+
+  /** Story-Intro (`PlayIntro`) als Bühne der Shell, Musik `intro`. */
+  private async intro(): Promise<void> {
+    const intro = await this.env.host.assets.json<DoveIntro>("data/intro");
+    this.music("music/intro");
+    await this.env.host.ui.show(introStage(this.stageEnv(), intro));
+  }
+
+  /** Abspann (`ShowOutro`): Story als Bühne der Shell (Musik `over`), danach die Credits. */
   private async outro(): Promise<void> {
-    await this.run(new OutroScreen(this.env, this.highscores[0]?.name ?? ""));
+    this.music("music/over");
+    await this.env.host.ui.show(
+      outroStage(this.stageEnv(), this.env.german, this.highscores[0]?.name ?? ""),
+    );
     await this.credits();
   }
 
@@ -369,9 +378,8 @@ export class Flow {
     const env = this.env;
     const sim = simOptionsFor({ ...this.config, ...this.opts.override }, this.opts.invincible);
     if (first === 1 && !debug && !this.opts.nointro) {
-      const intro = await env.host.assets.json<DoveIntro>("data/intro");
-      this.music("music/intro");
-      await this.run(new IntroScreen(env, intro));
+      await this.intro();
+      if (this.disposed) return;
     }
     let world = new World(await loadLevel(env.host.assets, first), sim, this.opts.seed);
     startLevel(world);

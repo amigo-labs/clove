@@ -16,7 +16,6 @@ export {
   type ManifestEntryBase,
   type MusicEntry,
   type SoundEntry,
-  type VideoEntry,
 } from "./asset/Manifest";
 export {
   LOCALES,
@@ -124,7 +123,8 @@ export type {
   UiNotice,
   UiReply,
   UiScreen,
+  UiStage,
+  UiStageItem,
   UiText,
   UiValues,
-  UiVideo,
 } from "./shell/ui";

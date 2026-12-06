@@ -20,7 +20,7 @@ video").
 | `data` | radio texts D/E, `Play.txt` | JSON | 16 + 1 | < 0.1 MB |
 | `sound` | 84 effects (`Sound.d2p`), 159 radio messages (`.dfp`) | Ogg Opus 64 kbit/s and 48 kbit/s mono respectively | 243 | 4.6 MB |
 | `music` | `Data/Sound/*.ogg` | unchanged (Vorbis, streamed) | 20 | 61.7 MB |
-| `video` | 12 AVIs from `Video.d2p`, `Data/Video/Intro{D,E}.avi` | WebM, VP9 CRF 44 + Opus 48 kbit/s | 14 | 19.9 MB |
+| `video` | 12 AVIs from `Video.d2p`, `Data/Video/Intro{D,E}.avi` | sound track only: Ogg Opus 48 kbit/s (manifest kind `sound`); the picture is rebuilt by the game as an animation | 14 | 3.0 MB |
 
 The 257 MB of BMP become 58.3 MB of atlas pages (spec estimate ~52 MB), the
 107 MB of WAV become 4.6 MB of Opus, the 193 MB of DivX videos become 19.9 MB of
@@ -44,7 +44,7 @@ and `d-phy green.wav`. The engine forms IDs with the same function.
 | `level/<slug>` (0.1–6.5 MB) | `atlas/<slug>`, pages `image/<slug>/<n>`, `contours/<slug>`, `leveldat/<slug>`, and for 16 levels `radio/<slug>` |
 | `voice/<slug>` (0.02–0.6 MB) | radio messages `voice/<slug>/<wav>`, English only (the only recordings) |
 | `music` | `music/<name>`, 20 pieces, never preloaded |
-| `video/<slug>` | one video per bundle, streamed, never preloaded |
+| `video/<slug>` | one cutscene sound track per bundle, streamed, never preloaded |
 
 With this a player loads ~2 MB at startup (`core`) and up to 7 MB per level
 (level + voices); music and video are added streamed.
@@ -92,6 +92,11 @@ values. The values are those of the `.r` files, not recomputed from the pixels �
 the original collides with the file.
 
 ## Sound, music, video
+
+The videos themselves are no longer shipped (earlier: WebM, VP9 CRF 44, 19.9 MB;
+the figures on video encoding in this document are from that time). `video/<slug>`
+is the sound track of the AVI; `game-dovez/src/game/cutscenes` rebuilds the
+picture from the 2D game graphics, as long as the track.
 
 Opus via ffmpeg with `-fflags +bitexact`, without metadata. Manifest fields
 `sampleRate`, `channels`, `frames` describe the source; `format: "opus"`.

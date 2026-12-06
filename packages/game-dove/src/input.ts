@@ -30,6 +30,7 @@ export function readInput(keys: KeyState): number {
  * Tastatur plus Zeiger (Erweiterung): die Maus lenkt die Schiffsmitte auf den
  * Zeiger, links Feuer, rechts Beam, Mitte Extrawaffe drehen, Rad Tempo.
  * Touch zieht das Schiff relativ, ein Finger feuert, zwei laden den Beam.
+ * Mit Dauerfeuer feuert das Schiff von selbst.
  */
 export class DoveInput {
   private readonly steer = new PointerSteer({
@@ -40,6 +41,8 @@ export class DoveInput {
   constructor(
     private readonly keys: KeyState,
     private readonly pointer: () => PointerState | undefined,
+    /** Dauerfeuer (Einstellung der Shell): Feuer gilt als gehalten, solange der Beam nicht lädt. */
+    private readonly autofire: () => boolean = () => false,
   ) {}
 
   read(ship: { readonly x: number; readonly y: number }): number {
@@ -51,6 +54,7 @@ export class DoveInput {
     if (p.middle) buttons |= Input.Swap;
     if (p.wheel < 0) buttons |= Input.Faster;
     if (p.wheel > 0) buttons |= Input.Slower;
+    if (this.autofire() && (buttons & Input.Beam) === 0) buttons |= Input.Fire;
     return p.target ? withTarget(buttons, p.target.x, p.target.y) : buttons;
   }
 }

@@ -4,8 +4,9 @@
  * eine unbekannte Endung oder ein unbekanntes Paket ist ein Buildfehler.
  *
  * Ein Job je Paket: Bilder eines Pakets werden zu einem Atlas gepackt, `.r`
- * zu einem Kontur-Sidecar, WAVs zu Ogg Opus. Musik bleibt unverändert, Videos
- * werden zu WebM (vom Hash-Gate ausgenommen, `volatile`).
+ * zu einem Kontur-Sidecar, WAVs zu Ogg Opus. Musik bleibt unverändert, von den
+ * Videos bleibt die Tonspur (Ogg Opus; vom Hash-Gate ausgenommen, `volatile`):
+ * das Bild dazu baut das Spiel aus seinen Grafiken nach.
  */
 import {
   containerRecords,
@@ -35,7 +36,7 @@ import {
   buildContours,
   planAtlas,
 } from "../stages/atlas";
-import { encodeOpus, encodeVideo } from "../stages/ffmpeg";
+import { encodeOpus, encodeTrack } from "../stages/ffmpeg";
 import { LIBWEBP_VERSION } from "../stages/image";
 
 export const DOVEZ_DATA = "original-dovez/Data";
@@ -52,15 +53,14 @@ const DOVEZ_WEBP_EFFORT = 6;
 const VOICE_OPUS = { bitrate: 48, mono: true };
 const SFX_OPUS = { bitrate: 64, mono: false };
 /**
- * VP9 CRF 44, Opus 48 kbit/s. Probe `SkyFight.avi` (6,8 MB DivX): CRF 34 →
- * 1,18 MB (SSIM 0,974), CRF 40 → 0,71 MB (0,965), **CRF 44 → 0,52 MB (0,957)**,
- * CRF 48 → 0,38 MB (0,949, Texturen verschwimmen sichtbar). CRF 44 glättet vor
- * allem das Rauschen des DivX-Originals.
+ * Zwischensequenzen: nur die Tonspur (Opus 48 kbit/s). Das Bild zeichnet der Port
+ * als HTML-Animation aus den Spielgrafiken (`game-dovez/src/game/cutscenes`).
  */
-const VIDEO = { crf: 44, audioBitrate: 48 };
+const TRACK = { audioBitrate: 48 };
 
 const SOUND_OPUS_CONVERTER_VERSION = 1;
-const VIDEO_CONVERTER_VERSION = 1;
+/** Version 1 war das Video (WebM); seit 2 nur noch die Tonspur. */
+const VIDEO_CONVERTER_VERSION = 2;
 const MUSIC_OGG_CONVERTER_VERSION = 1;
 const DATA_CONVERTER_VERSION = 1;
 /** Funktexte `{ de, en, ru }` (Version 1: nur `{ de, en }` im Atlas-Job, daher neu). */
@@ -335,17 +335,19 @@ function soundJob(
   };
 }
 
+/** Tonspuren der Videos (`video/<slug>`), je eigenes Bundle: gestreamt, nie vorgeladen. */
 function videoJob(path: string, outputs: readonly { name: string; id: string }[]): Job {
   return {
     bundles: [],
     sources: [path],
-    options: VIDEO,
+    options: TRACK,
     converterVersion: VIDEO_CONVERTER_VERSION,
+    // die committeten Spuren stammen aus den früheren WebM-Dateien (Opus unverändert kopiert)
     volatile: true,
     outputs: outputs.map((o) => ({
       id: o.id,
-      kind: "video" as const,
-      ext: "webm",
+      kind: "sound" as const,
+      ext: "ogg",
       bundles: [o.id],
     })),
     run: async ([bytes]) => {
@@ -353,17 +355,21 @@ function videoJob(path: string, outputs: readonly { name: string; id: string }[]
         ? readContainer(bytes!, inflate)
         : [{ name: outputs[0]!.name, data: bytes! }];
       const out: JobOutput[] = [];
-      // nacheinander: VP9 nutzt selbst mehrere Kerne
       for (const o of outputs) {
         const src = sources.find((s) => s.name === o.name);
         if (!src) throw new Error(`${path}: ${o.name} fehlt`);
-        const r = await encodeVideo(src.data, VIDEO);
+        const r = await encodeTrack(src.data, TRACK);
         out.push({
           id: o.id,
-          kind: "video",
-          ext: "webm",
+          kind: "sound",
+          ext: "ogg",
           bytes: r.bytes,
-          meta: { width: r.width, height: r.height, duration: r.duration },
+          meta: {
+            format: "opus",
+            sampleRate: 48000,
+            channels: r.channels,
+            frames: Math.round(r.duration * 48000),
+          },
         });
       }
       return out;

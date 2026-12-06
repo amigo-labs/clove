@@ -183,7 +183,10 @@ export class LoveLogic {
   readonly fg = new EnvList();
   /** Grauwert der Schrift dieses Durchlaufs (`Me.71C`, 1…128), 0 = kein Text. */
   textGray = 0;
-  private readonly plasma = new Plasma();
+  /** Das Plasma des Hintergrunds (Flecken für die Bühne). */
+  readonly plasma = new Plasma();
+  /** Deckkraft des Schwarzschleiers dieses Durchlaufs (Einblenden, 0 = keiner). */
+  fadeIn = 0;
 
   constructor(private readonly rnd: VbRnd) {
     this.points = namePoints(rnd);
@@ -207,7 +210,8 @@ export class LoveLogic {
     this.fg.clear();
     if (t > RAIN_TICK) this.rain();
     this.plasma.step(rnd, this.bg);
-    if (t < FADE_IN_TICKS) this.fg.rect("weiss", 0, 0, 800, 600, 0, 0, 0, f32((100 - t) / 100));
+    this.fadeIn = t < FADE_IN_TICKS ? f32((100 - t) / 100) : 0;
+    if (this.fadeIn > 0) this.fg.rect("weiss", 0, 0, 800, 600, 0, 0, 0, this.fadeIn);
     this.movePoints();
     this.textGray = t > TEXT_TICK ? Math.min(t - TEXT_TICK, TEXT_MAX_GRAY) : 0;
     fx.moveSparks(1, 0);

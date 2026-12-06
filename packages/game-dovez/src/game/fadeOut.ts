@@ -1,14 +1,9 @@
-import { FixedStepLoop } from "@clove/core";
-import { type Application, Container, Graphics, Sprite } from "pixi.js";
 import { f32, type VbRnd } from "../sim/vb";
-import type { Scene } from "./scene";
-import type { ScreenTargets } from "./screenTargets";
 
 /** Rechteck `x1, y1, x2, y2`. */
 export type Rect = readonly [number, number, number, number];
 
 export const FADE_TICKS = 80;
-const FADE_MS = 16;
 
 /**
  * `FadeOut(richtung, abbrechbar)` (`0x545C70`): 80 Durchläufe à `Wait 16`.
@@ -57,62 +52,5 @@ export class FadeLogic {
     this.alpha = f32(this.alpha - 0.05);
     if (this.alpha <= 0) this.alpha = 0;
     this.tick++;
-  }
-}
-
-/** Die Abblende auf dem Bildschirm: das aktuelle Bild wird erfasst und abgeblendet. */
-export class FadeScene implements Scene {
-  idle = false;
-  private readonly loop = new FixedStepLoop(FADE_MS);
-  private readonly shown: Sprite;
-  private readonly copy: Sprite;
-  private readonly first: Sprite;
-  private readonly black = new Graphics().rect(0, 0, 800, 600).fill(0x000000);
-  private readonly pass = new Container();
-
-  constructor(
-    private readonly app: Application,
-    private readonly t: ScreenTargets,
-    private readonly logic: FadeLogic,
-    /** `abbrechbar`: Abfrage am Ende jedes Durchlaufs (`TastePause`). */
-    private readonly abort?: () => boolean,
-  ) {
-    // Anfangsbild (`Me.774`) und Backbuffer
-    t.draw(app.stage, t.back, true);
-    const snap = new Sprite(t.back);
-    t.draw(snap, t.shot, true);
-    snap.destroy();
-    this.shown = new Sprite(t.back);
-    this.copy = new Sprite(t.tmp);
-    this.first = new Sprite(t.shot);
-    this.black.alpha = 0.2;
-    const [x1, y1, x2, y2] = logic.rect;
-    for (const s of [this.copy, this.first]) {
-      s.position.set(x1, y1);
-      s.width = x2 - x1;
-      s.height = y2 - y1;
-    }
-    this.pass.addChild(this.copy, this.black, this.first);
-    app.stage.addChild(this.shown);
-  }
-
-  frame(now: number): boolean {
-    const n = this.loop.frame(now);
-    this.idle = n === 0;
-    for (let i = 0; i < n && !this.logic.done; i++) {
-      // jeder Durchlauf zeichnet (die Rückkopplung summiert sich)
-      this.logic.step();
-      this.t.copyBack();
-      this.first.alpha = this.logic.alpha;
-      this.t.draw(this.pass, this.t.back);
-      if (this.abort?.()) return true;
-    }
-    return this.logic.done;
-  }
-
-  destroy(): void {
-    this.app.stage.removeChild(this.shown);
-    this.shown.destroy();
-    this.pass.destroy({ children: true });
   }
 }

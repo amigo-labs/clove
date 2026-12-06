@@ -61,6 +61,11 @@ const DE = {
   mouseWheel: "Mausrad",
   mouseWheelUp: "Rad hoch",
   mouseWheelDown: "Rad runter",
+  autofireUse: "Dauerfeuer",
+  autofireHelp:
+    "Das Schiff feuert im Level von selbst; die Feuertaste braucht es dann nicht. Solange der Beam lädt, pausiert das Feuer.",
+  controlsKeysHelp:
+    "Tasten: die Vorlage „Einfach“ (Pfeile oder WASD, Leertaste, Shift) ist die Vorgabe; Original, WASD oder eine eigene Belegung wählst du unter „Tastenbelegung“.",
   pointerUse: "Maus und Touch steuern das Schiff",
   pointerHelp:
     "Maus: das Schiff folgt dem Zeiger, links Feuer, rechts Beam, Rad Tempo (DOVE) bzw. Waffenwechsel (DoveZ). Touch: Finger ziehen lenkt und feuert, zweiter Finger lädt den Beam. Pfeiltasten übernehmen jederzeit.",
@@ -182,6 +187,11 @@ export const TEXTS: Readonly<Record<Locale, Dictionary<TextKey>>> = {
     mouseWheel: "wheel",
     mouseWheelUp: "wheel up",
     mouseWheelDown: "wheel down",
+    autofireUse: "Auto-fire",
+    autofireHelp:
+      "The ship fires by itself in a level, so you do not need the fire key. Firing pauses while the beam charges.",
+    controlsKeysHelp:
+      "Keys: the “Simple” preset (arrows or WASD, space, shift) is the default; pick the original, WASD or your own keys under “Key bindings”.",
     pointerUse: "Mouse and touch steer the ship",
     pointerHelp:
       "Mouse: the ship follows the pointer, left fires, right charges the beam, wheel changes speed (DOVE) or weapon (DoveZ). Touch: drag to steer and fire, a second finger charges the beam. Arrow keys take over at any time.",
@@ -297,6 +307,11 @@ export const TEXTS: Readonly<Record<Locale, Dictionary<TextKey>>> = {
     mouseWheel: "колесо",
     mouseWheelUp: "колесо вверх",
     mouseWheelDown: "колесо вниз",
+    autofireUse: "Автоогонь",
+    autofireHelp:
+      "Корабль стреляет сам, кнопка огня не нужна. Пока заряжается луч, огонь приостанавливается.",
+    controlsKeysHelp:
+      "Клавиши: по умолчанию раскладка «Простая» (стрелки или WASD, пробел, Shift); оригинал, WASD или свою раскладку можно выбрать в разделе «Раскладка клавиш».",
     pointerUse: "Мышь и касание управляют кораблём",
     pointerHelp:
       "Мышь: корабль следует за указателем, левая кнопка — огонь, правая — луч, колесо — скорость (DOVE) или смена оружия (DoveZ). Касание: ведите пальцем для движения и огня, второй палец заряжает луч. Стрелки перехватывают управление в любой момент.",

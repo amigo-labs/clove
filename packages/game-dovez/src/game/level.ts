@@ -10,7 +10,7 @@ import type { VbRnd } from "../sim/vb";
 import { type Carry, TICK_MS, World } from "../sim/world";
 import { dovezControls } from "../controls";
 import { applyContinue, runContinue } from "./continueScreen";
-import { PointerControl, keyLabel, readInput } from "./input";
+import { PointerControl, keyLabel, readInput, withAutofire } from "./input";
 import type { Lang } from "./lang";
 import { type DovezConfig, ORIGINAL_GAINS } from "./config";
 import type { Mosaic } from "./mosaic";
@@ -275,6 +275,8 @@ export class LevelScene implements Scene {
         ctx.players === 2 ? [readInput(host, 1), readInput(host, 2)] : [readInput(host), NO_INPUT];
       const p1 = world.players[0];
       inputs[0] = this.pointer.apply(host, inputs[0]!, p1?.alive ? p1 : undefined);
+      inputs[0] = withAutofire(host, inputs[0]);
+      if (ctx.players === 2) inputs[1] = withAutofire(host, inputs[1]!);
       if (this.opts.invincible)
         for (const p of world.players) p.invulnerable = Math.max(p.invulnerable, 2);
       world.step(inputs);

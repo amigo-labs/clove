@@ -4,7 +4,7 @@ import type { ControlsSheet, HudSprite, LocalLabel } from "./GameModule";
  * HTML-Bildschirme der Shell. Das Spiel behält Ablauf, Regeln und Speicherstände;
  * wo früher ein eigener Menü- oder Zwischenbildschirm lief, beschreibt es ihn als
  * Daten und wartet mit `GameHost.ui.show()` auf die Antwort. Die Shell zeichnet
- * generische Bausteine (Menü, Formular, Text, Eingabe, Abfrage, Hinweis, Video) und
+ * generische Bausteine (Menü, Formular, Text, Eingabe, Abfrage, Hinweis, Video, Bühne) und
  * kennt keine spielspezifischen Seiten. Texte kommen fertig übersetzt vom Spiel.
  */
 
@@ -222,15 +222,72 @@ export interface UiNotice extends UiBase {
   readonly until: "key" | "any" | "progress" | { readonly ms: number };
 }
 
-/** Video der Original-Assets (DoveZ). Antwort `{ id: "done" }` (zu Ende, Esc, Fehler). */
-export interface UiVideo extends UiBase {
-  readonly kind: "video";
-  readonly url: string;
-  /** Text bis das Video läuft. */
-  readonly loading?: string;
+/**
+ * Ein Element der Bühne (`UiStage`), in logischen Pixeln der Bühne. Die Shell
+ * zeichnet jedes als HTML-Element: Bildausschnitt, Fläche bzw. Leuchtfleck, Text.
+ */
+export type UiStageItem =
+  | {
+      readonly kind: "sprite";
+      readonly sprite: HudSprite;
+      readonly x: number;
+      readonly y: number;
+      /** Zielgröße; Vorgabe die des Ausschnitts. */
+      readonly w?: number;
+      readonly h?: number;
+      readonly alpha?: number;
+      /** Additiv über das Bisherige (Leuchten). */
+      readonly add?: boolean;
+      /** Drehung um die Mitte in Grad. */
+      readonly rotate?: number;
+    }
+  | {
+      readonly kind: "fill";
+      readonly x: number;
+      readonly y: number;
+      readonly w: number;
+      readonly h: number;
+      /** CSS-Farbe oder CSS-Verlauf. */
+      readonly color: string;
+      readonly alpha?: number;
+      readonly add?: boolean;
+      /** Drehung um die Mitte in Grad. */
+      readonly rotate?: number;
+      /** Weicher runder Fleck (zur Mitte deckend) statt einer Fläche. */
+      readonly glow?: boolean;
+    }
+  | {
+      readonly kind: "text";
+      readonly text: string;
+      readonly x: number;
+      readonly y: number;
+      /** Schrifthöhe in logischen Pixeln. */
+      readonly size: number;
+      readonly color: string;
+      readonly alpha?: number;
+      /** `center`: `x` ist die Mitte, `right`: das rechte Ende. */
+      readonly align?: "left" | "center" | "right";
+    };
+
+/**
+ * Bühne: eine Original-Animation außerhalb der Level (Vorspann, Logos, Abspann) als
+ * HTML. Das Spiel rechnet weiter im eigenen Takt und liefert je Anzeigebild die
+ * Elemente; `null` beendet sie mit `{ id: "done" }`. Bestätigen, Zurück oder ein
+ * Klick überspringen sie mit `{ id: "skip" }`.
+ */
+export interface UiStage extends UiBase {
+  readonly kind: "stage";
+  readonly width: number;
+  readonly height: number;
+  /** CSS-Farbe hinter den Elementen (Vorgabe Schwarz). */
+  readonly background?: string;
+  /** Bilder, die vor dem ersten Bild geladen sein sollen (URLs). */
+  readonly preload?: readonly string[];
+  /** `ms` seit dem ersten Bild. Die Elemente von hinten nach vorn. */
+  frame(ms: number): readonly UiStageItem[] | null;
 }
 
-export type UiScreen = UiMenu | UiForm | UiText | UiInput | UiConfirm | UiNotice | UiVideo;
+export type UiScreen = UiMenu | UiForm | UiText | UiInput | UiConfirm | UiNotice | UiStage;
 
 export interface UiReply {
   readonly id: string;
@@ -296,11 +353,6 @@ export interface GameUi {
    * so tragen Untermenüs, Texte und Hinweise beider Spiele denselben Kopf.
    */
   brand?(brand: UiBrand): void;
-  /**
-   * Untertitel unten über dem Spielbild, ohne Tasten zu sperren (Story-Zeilen
-   * der Original-Animationen); `null` blendet ihn aus.
-   */
-  caption?(text: string | null): void;
 }
 
 export interface UiBrand {

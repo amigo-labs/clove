@@ -11,7 +11,7 @@ export type KeyBindings = Readonly<Record<string, readonly string[]>>;
 /** Tasten je Aktion im Editor (Original-DOVE belegt „Runter“ dreifach). */
 export const MAX_KEYS = 3;
 
-/** Vorlage einer Belegung; die erste eines Spiels ist die Vorgabe (das Original). */
+/** Vorlage einer Belegung; die erste eines Spiels ist die Vorgabe (die einfache Steuerung). */
 export interface KeyPreset {
   readonly id: string;
   readonly label: LocalLabel;
@@ -31,9 +31,16 @@ export interface StoredBindings {
 }
 
 export const CUSTOM_PRESET = "custom";
+/** Vorlage mit den Originaltasten (fehlt sie, gilt die Vorgabe). */
+export const ORIGINAL_PRESET = "arrows";
 
-/** Namen der beiden Vorlagen, die beide Spiele anbieten. */
+/** Namen der Vorlagen, die beide Spiele anbieten. */
 export const PRESET_LABELS = {
+  simple: {
+    de: "Einfach (Pfeile oder WASD, Leertaste, Shift)",
+    en: "Simple (arrows or WASD, space, shift)",
+    ru: "Простая (стрелки или WASD, пробел, Shift)",
+  },
   arrows: {
     de: "Pfeiltasten + linke Hand (Original)",
     en: "Arrow keys + left hand (original)",
@@ -157,7 +164,8 @@ export function withExtraKeys(
   layout: KeyLayout,
   extra: Readonly<Record<string, string>>,
 ): StoredBindings | undefined {
-  const base = resolveBindings(layout);
+  // die alten zweiten Tasten ergänzten das Original, nicht die heutige Vorgabe
+  const base = resolveBindings(layout, { preset: ORIGINAL_PRESET });
   let any = false;
   const keys: Record<string, readonly string[]> = {};
   for (const a of layout.actions) {
