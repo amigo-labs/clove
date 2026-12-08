@@ -29,9 +29,9 @@
     "levels:report": "bun scripts/dovez-levels.ts"
   },
   "devDependencies": {
-    "@types/bun": "^1.4.2",
-    "oxfmt": "^0.70.0",
-    "oxlint": "^1.85.0",
+    "@types/bun": "^1.4.5",
+    "oxfmt": "^0.81.0",
+    "oxlint": "^1.96.0",
     "typescript": "^7.0.2"
   },
   "engines": {
