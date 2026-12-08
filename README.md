@@ -75,6 +75,13 @@ bun run levels:report  # regenerate docs/measurements/dovez-levels.md
 bun run --cwd packages/shell dev   # launcher at http://localhost:5173
 ```
 
+Coding agents read [`AGENTS.md`](AGENTS.md) (hard rules, gotchas, spec workflow profile);
+`CLAUDE.md` only imports it. The shared skills (`spec`, `spec-build`, `spec-check`,
+`spec-extract`, `spec-fix`, `qa`) are vendored from
+[amigo-labs/skills](https://github.com/amigo-labs/skills) into `.agents/skills/` and mirrored
+to `.claude/skills/`; `node .agents/sync.mjs --check` (CI) fails when a copy is stale, and
+`node .agents/skills/qa/scripts/gates.mjs full` runs every CI gate from `.agents/gates.json`.
+
 `perf:render` and `frames` run in Chromium with SwiftShader (WebGL on the CPU):
 compare times there only relatively; the per-frame counts (draw calls,
 render-target switches, uploads, allocations) hold regardless of device. `frames`

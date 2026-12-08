@@ -23,6 +23,9 @@ jobs:
       - run: bun run assets:verify
       # Levelbericht (docs/measurements/dovez-levels.md) stammt aus den Assets.
       - run: bun scripts/dovez-levels.ts --check
+      # Agent-Skills (.agents/skills, Spiegel in .claude/skills, Hooks, Block in AGENTS.md)
+      # stimmen mit dem Lockfile überein; braucht nur Node, kein Netz.
+      - run: node .agents/sync.mjs --check
 
   smoke:
     # playwright-core 1.56.1 (gepinnt) installiert Chromium nur bis Ubuntu 24.04

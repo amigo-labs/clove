@@ -1,0 +1,145 @@
+{
+  "$comment": "Quality gates for the qa, spec-build and spec-check skills (node .agents/skills/qa/scripts/gates.mjs fast|full) and the Claude Code hooks in .claude/hooks/. `stop` runs in the Claude Code Stop hook after every turn that changed code and takes seconds. `fast` runs before every commit (Claude Code commit gate) and in spec-build after each block; AGENTS.md additionally asks for `bun run check` (two minutes, the level bots) before a commit. `full` mirrors .github/workflows/ci.yml: job `check` and job `smoke` (build, browser smoke test, size budget). `smoke` needs the Chromium pinned by playwright-core (`bun run --cwd packages/shell browsers`) or CLOVE_CHROMIUM=<binary>. `stop` and `fast` are filtered by `paths` (prefixes of changed repository paths). `needs` lists the ids a gate waits for; gates without needs between them run in parallel. Optional per gate: `fix`, `note`, `timeoutMinutes`.",
+  "stop": [
+    {
+      "id": "stop-fmt",
+      "name": "oxfmt",
+      "cwd": ".",
+      "command": "bun run fmt:check",
+      "fix": "bun run fmt",
+      "paths": ["packages/", "scripts/", "tests/", ".agents/gates.json", ".agents/skills.json"],
+      "needs": []
+    },
+    {
+      "id": "stop-lint",
+      "name": "oxlint",
+      "cwd": ".",
+      "command": "bun run lint",
+      "paths": ["packages/", "scripts/", "tests/", ".oxlintrc.json"],
+      "needs": []
+    }
+  ],
+  "fast": [
+    {
+      "id": "typecheck",
+      "name": "tsc",
+      "cwd": ".",
+      "command": "bun run typecheck",
+      "paths": ["packages/", "scripts/", "tests/", "tsconfig", "package.json", "bun.lock"],
+      "needs": []
+    },
+    {
+      "id": "lint",
+      "name": "oxlint",
+      "cwd": ".",
+      "command": "bun run lint",
+      "paths": ["packages/", "scripts/", "tests/", ".oxlintrc.json"],
+      "needs": []
+    },
+    {
+      "id": "fmt",
+      "name": "oxfmt",
+      "cwd": ".",
+      "command": "bun run fmt:check",
+      "fix": "bun run fmt",
+      "needs": []
+    },
+    {
+      "id": "architecture",
+      "name": "architecture tests",
+      "cwd": ".",
+      "command": "bun test tests/",
+      "paths": ["packages/", "tests/"],
+      "needs": []
+    },
+    {
+      "id": "agent-skills",
+      "name": "agent skills in sync",
+      "cwd": ".",
+      "command": "node .agents/sync.mjs --check",
+      "note": "Shared skills are edited in amigo-labs/skills and synced with `node .agents/sync.mjs`; this repository's own skills are edited in .agents/skills, then `node .agents/sync.mjs --mirror`.",
+      "paths": [".agents/", ".claude/", "AGENTS.md"],
+      "needs": []
+    }
+  ],
+  "full": [
+    {
+      "id": "typecheck",
+      "name": "tsc",
+      "cwd": ".",
+      "command": "bun run typecheck",
+      "needs": []
+    },
+    { "id": "lint", "name": "oxlint", "cwd": ".", "command": "bun run lint", "needs": [] },
+    {
+      "id": "fmt",
+      "name": "oxfmt",
+      "cwd": ".",
+      "command": "bun run fmt:check",
+      "fix": "bun run fmt",
+      "needs": []
+    },
+    {
+      "id": "test",
+      "name": "bun test",
+      "cwd": ".",
+      "command": "bun run test",
+      "note": "A red golden replay (packages/game-*/test/replays) means the simulation changed. Regenerate the hashes only for an intended change, in the same commit, with the reason in the commit message.",
+      "needs": ["typecheck"]
+    },
+    {
+      "id": "assets",
+      "name": "assets match the manifest",
+      "cwd": ".",
+      "command": "bun run assets:verify",
+      "note": "Assets are generated from the original installations and never edited by hand; without the originals they cannot be rebuilt.",
+      "needs": []
+    },
+    {
+      "id": "levels-report",
+      "name": "level report up to date",
+      "cwd": ".",
+      "command": "bun scripts/dovez-levels.ts --check",
+      "fix": "bun run levels:report",
+      "note": "docs/measurements/dovez-levels.md is generated; the regenerated file belongs in the commit.",
+      "needs": []
+    },
+    {
+      "id": "agent-skills",
+      "name": "agent skills in sync",
+      "cwd": ".",
+      "command": "node .agents/sync.mjs --check",
+      "note": "Shared skills are edited in amigo-labs/skills and synced with `node .agents/sync.mjs`; this repository's own skills are edited in .agents/skills, then `node .agents/sync.mjs --mirror`.",
+      "needs": []
+    },
+    {
+      "id": "smoke",
+      "name": "build + browser smoke test",
+      "cwd": ".",
+      "command": "bun run smoke",
+      "note": "Needs the Chromium pinned by playwright-core (`bun run --cwd packages/shell browsers`) or CLOVE_CHROMIUM=<chromium binary>.",
+      "needs": ["test"]
+    },
+    {
+      "id": "budget",
+      "name": "size budget",
+      "cwd": ".",
+      "command": "bun run budget",
+      "note": "Do not raise the limits in scripts/budget.ts; load debug tools lazily or keep them out of the build.",
+      "needs": ["smoke"]
+    }
+  ],
+  "suppressionExtensions": [".ts", ".mts", ".js", ".mjs", ".html"],
+  "suppressions": [
+    "@ts-ignore",
+    "@ts-expect-error",
+    "@ts-nocheck",
+    "oxlint-disable",
+    "eslint-disable",
+    "test.skip(",
+    "test.todo(",
+    "test.skipIf(",
+    "describe.skip(",
+    "describe.skipIf("
+  ]
+}
