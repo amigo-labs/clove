@@ -212,11 +212,47 @@ export interface HudSnapshot {
   readonly messages?: readonly HudMessage[];
 }
 
+/**
+ * Ein Objekt des laufenden Levels für Debug-Werkzeuge (Verifikations-Pins): linke obere
+ * Ecke und Größe in Spielpixeln des Canvas. Rein lesend, nie Teil der Simulation.
+ */
+export interface ProbeEntity {
+  /** Art: `player`, `enemy`, `boss`, `shot`, `enemyShot`, `extra`, `tile` … */
+  readonly kind: string;
+  /** Slot im jeweiligen Pool der Simulation. */
+  readonly index: number;
+  /** Name des Typs aus den Leveldaten, soweit bekannt. */
+  readonly name?: string;
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+  readonly hp?: number;
+}
+
+/** Zustand des laufenden Levels für Debug-Werkzeuge (`GameInstance.probe`). */
+export interface LevelProbe {
+  /** Level wie in der URL-Option `level` (DOVE: Nummer, DoveZ: Slug). */
+  readonly level: string;
+  /** Level-Tick der Simulation. */
+  readonly tick: number;
+  /** Saat des Levels, soweit das Spiel eine nimmt (DoveZ: `null`). */
+  readonly seed: number | null;
+  /** Kontroll-Hash des Zustands, soweit das Spiel einen hat (DOVE: `World.hash`). */
+  readonly hash?: number;
+  readonly entities: readonly ProbeEntity[];
+}
+
 export interface GameInstance {
   /** Muss hart aufräumen: Ticker, Texturen, Listener. Danach ist der Canvas frei. */
   dispose(): void;
   /** HUD-Daten, solange ein Level läuft (sonst `null`); fehlt bei Spielen ohne HTML-HUD. */
   hud?(): HudSnapshot | null;
+  /**
+   * Zustand des laufenden Levels für Debug-Werkzeuge (sonst `null`). Das Spiel lädt den
+   * Code dafür erst beim Aufruf nach; er liest nur und berührt den Tick nie.
+   */
+  probe?(): Promise<LevelProbe | null>;
 }
 
 /** Name je Sprache der Shell. */

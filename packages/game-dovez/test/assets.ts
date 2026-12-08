@@ -1,5 +1,4 @@
 /** Level aus den gebauten Assets (`assets/dovez`) für Simulationstests, ohne Browser. */
-import { join } from "node:path";
 import type { AtlasJson, Manifest } from "@clove/core";
 import {
   parseDovezLevelDat,
@@ -8,9 +7,15 @@ import {
   type RadioTexts,
 } from "@clove/formats";
 import type { SpriteSource } from "../src/sim/surfaces";
+import { readAsset } from "../../../tests/assetsRoot";
 
-const ROOT = join(import.meta.dir, "../../../assets/dovez");
-const manifest = (await Bun.file(join(ROOT, "manifest.json")).json()) as Manifest;
+async function read(path: string): Promise<Uint8Array> {
+  const bytes = await readAsset(`dovez/${path}`);
+  if (!bytes) throw new Error(`assets/dovez/${path} fehlt`);
+  return bytes;
+}
+
+const manifest = JSON.parse(new TextDecoder().decode(await read("manifest.json"))) as Manifest;
 
 /** Gibt es dieses Asset im Manifest? */
 export function hasAsset(id: string): boolean {
@@ -20,7 +25,7 @@ export function hasAsset(id: string): boolean {
 async function file(id: string): Promise<Uint8Array> {
   const e = manifest.entries.find((x) => x.id === id);
   if (!e) throw new Error(`Asset ${id} fehlt`);
-  return new Uint8Array(await Bun.file(join(ROOT, e.file)).arrayBuffer());
+  return read(e.file);
 }
 
 export const LEVEL_SLUGS = manifest.entries

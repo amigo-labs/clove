@@ -46,6 +46,35 @@ describe("Simulation bleibt deterministisch", () => {
 });
 
 /**
+ * Debug-Werkzeuge (Verifikations-Pins, `docs/verification/pins/README.md`) lesen die Welt
+ * nur von außen: kein `sim/**`-Modul kennt sie, und die Spiele laden ihren Zustandsleser
+ * (`src/debug/probe.ts`) erst bei Bedarf nach — er steht in keinem statischen Import.
+ */
+describe("Debug-Werkzeuge bleiben außerhalb des Ticks", () => {
+  test("kein sim/**-Modul importiert aus debug/", async () => {
+    const found: string[] = [];
+    for await (const file of new Glob("packages/*/src/sim/**/*.ts").scan(ROOT)) {
+      if (/\bfrom\s+["'][^"']*\/debug\//.test(await Bun.file(join(ROOT, file)).text())) {
+        found.push(file);
+      }
+    }
+    expect(found).toEqual([]);
+  });
+
+  test("der Zustandsleser wird nur dynamisch geladen", async () => {
+    const statically: string[] = [];
+    let dynamically = 0;
+    for await (const file of new Glob("packages/*/src/**/*.ts").scan(ROOT)) {
+      const source = await Bun.file(join(ROOT, file)).text();
+      if (/\bfrom\s+["'][^"']*debug\/probe["']/.test(source)) statically.push(file);
+      if (/\bimport\(["'][^"']*debug\/probe["']\)/.test(source)) dynamically++;
+    }
+    expect(statically).toEqual([]);
+    expect(dynamically).toBe(2);
+  });
+});
+
+/**
  * `@clove/formats` und `@clove/core` laufen im Browser (Debug-Modus lädt
  * Originaldateien per Drag & Drop, die Engine liest Manifest und Level-Assets).
  * Dateisystem, Bun-APIs und native Encoder gehören nach `@clove/assetkit`.

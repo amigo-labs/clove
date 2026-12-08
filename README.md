@@ -36,9 +36,13 @@ egg — as a DOM stage); only the levels run in the canvas. Controls default to 
 simple preset (arrows or WASD, auto-fire, shift for the beam) and are configurable
 in the settings. **M9**
 (polish) is in progress: DoveZ is in the launcher and installable offline, there are
-security headers, a size budget and a performance test; still open are the written
-clearance from the rights holders and the comparison against the original (which is not available to play).
+security headers, a size budget and a performance test; still open is the comparison
+against the original (which is not available to play). According to the repository owner,
+the permission of the rights holder for the original assets has been obtained (see
+[Legal](#legal)).
 
+- **Open work:** [`docs/specs/README.md`](docs/specs/README.md) — feature specs with
+  acceptance criteria for the rest of M9 (order, dependencies, backlog).
 - **Design spec:** [`docs/specs/2026-09-07-dove-dovez-browser-port.md`](docs/specs/2026-09-07-dove-dovez-browser-port.md)
   — format findings, architecture, asset pipeline, verification strategy,
   milestones and risks.
@@ -59,6 +63,7 @@ bun run typecheck    # tsc (strict, noUncheckedIndexedAccess)
 bun run lint         # oxlint
 bun run fmt          # oxfmt (writes), fmt:check only checks
 bun run test         # bun test
+bun run replays:cross  # golden replays under Bun and Node, compared (docs/determinism.md)
 
 bun run assets:build   # originals → assets/dove/, assets/dovez/ (incremental; --game=…)
 bun run assets:verify  # CI gate without conversion: files ≡ manifest ≡ sources/options
@@ -71,9 +76,27 @@ bun run perf           # simulation time per tick, all DoveZ levels
 bun run perf:render    # drawing in the browser per scene: frame callbacks, draw calls, uploads, allocations
 bun run frames         # reference frames of fixed scenes against packages/shell/scripts/frames.json
 bun run levels:report  # regenerate docs/measurements/dovez-levels.md
+bun run pin:serve      # dev server that also stores verification pins (open a game with ?pin=1, F2 in a level)
+bun run pin:drive      # reshoot <id|latest> | shoot … | selftest: pins without a person, headless
 
 bun run --cwd packages/shell dev   # launcher at http://localhost:5173
 ```
+
+**Verification pins** ([`docs/verification/pins/README.md`](docs/verification/pins/README.md))
+are the tool for visual co-debugging and for working the
+[playtest checklist](docs/playtest-checklist.md) against the original: with `pin=1` in the
+URL, `F2` holds a level, a click marks the spot, a note says what is wrong; the pin (canvas
+picture, game, level, tick, seed, display mode, nearby objects, console) is what an agent
+reads (skill `verify-pin`), and `bun run pin:drive reshoot` restores level, seed and tick
+headlessly to compare after a fix. Debug only: the module loads with the URL option, and the
+simulation does not know it.
+
+Coding agents read [`AGENTS.md`](AGENTS.md) (hard rules, gotchas, spec workflow profile);
+`CLAUDE.md` only imports it. The shared skills (`spec`, `spec-build`, `spec-check`,
+`spec-extract`, `spec-fix`, `qa`) are vendored from
+[amigo-labs/skills](https://github.com/amigo-labs/skills) into `.agents/skills/` and mirrored
+to `.claude/skills/`; `node .agents/sync.mjs --check` (CI) fails when a copy is stale, and
+`node .agents/skills/qa/scripts/gates.mjs full` runs every CI gate from `.agents/gates.json`.
 
 `perf:render` and `frames` run in Chromium with SwiftShader (WebGL on the CPU):
 compare times there only relatively; the per-frame counts (draw calls,
@@ -150,7 +173,7 @@ or finger uses it:
 - **Comfort:** DOVE pauses on focus loss; free key binding (see
   above); in DoveZ the second gamepad controls player 2.
 
-URL options: `nosound` (no audio), `nointro=1`, `seed`, `shots=0|1|2`, `walls=1`;
+URL options: `nosound` (no audio), `pin=1` (verification pins), `nointro=1`, `seed`, `shots=0|1|2`, `walls=1`;
 straight into the level with `level=<n>`, for testing `invincible=1`, `from=<tick>`,
 `lives`, `score`, equipment `colour`/`stage`/`options`/`bomb=1`/`shield=1`
 and `screen=<name>` (intro, getready, continue, highscore, outro, credits,
@@ -213,10 +236,20 @@ DOVE and DoveZ are by **Markus „Kauto" Madeja**. Thanks for the two games that
 make this port possible in the first place. If you enjoyed them, you can support
 him here: [ko-fi.com/kautode](https://ko-fi.com/kautode).
 
+## Licence
+
+The **source code** of this project is licensed under the MIT License, see
+[`LICENSE`](LICENSE). That covers the code only. The **original game assets** of DOVE and
+DoveZ — everything under `assets/`, in original or converted form: graphics, sounds, music,
+levels, texts, voice recordings — remain the property of their authors. They are used here
+with permission and are **not** under the MIT License; the licence of the code gives no
+right to reuse them.
+
 ## Legal
 
-For both games there is **no** freeware or distribution permission; for
-DoveZ, reproduction without written permission is explicitly prohibited.
-Repository and site have been **public** since 2026-09-28 by decision of the
-repository owner. The legal finding (section
-„Legal finding" of the design spec) is unaffected by this.
+The original files of both games grant **no** freeware or distribution permission; for
+DoveZ, reproduction without written permission is explicitly prohibited (section
+„Legal finding" of the design spec). **According to the repository owner, the permission
+of the rights holder to use the original assets in this port has been obtained.** The
+proof is not part of this repository. Repository and site have been **public** since
+2026-09-28 by decision of the repository owner.

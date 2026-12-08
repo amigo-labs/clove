@@ -6,3 +6,6 @@ dist/
 .claude/worktrees/
 original-dove/
 original-dovez/
+# Verifikations-Pins bleiben lokal; nur die Anleitung ist eingecheckt
+docs/verification/pins/*
+!docs/verification/pins/README.md

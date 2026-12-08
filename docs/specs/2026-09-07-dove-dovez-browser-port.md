@@ -677,7 +677,8 @@ for reference screenshots.** Blocking in CI.
 **3. Deterministic replays.** Input recording + tick hash (xxhash32 over
 all state arrays) every 64 ticks, headless in `bun test`, in seconds. Runs in
 CI on **Bun and Node** — a divergence there is an early warning signal for
-floating-point arithmetic that has crept in. Honesty note for `docs/`: this
+floating-point arithmetic that has crept in. *(M9: `bun run replays:cross` runs one
+bundle of the replay runner on both engines, see [`docs/determinism.md`](../determinism.md).)* Honesty note for `docs/`: this
 verifies the port against itself and prevents regressions; it proves
 no fidelity to the original. That is exactly why it needs points 2 and 4 alongside it.
 
@@ -716,7 +717,7 @@ Each one has exactly one verifiable result.
 | **M6** | DoveZ container + assets | 1 w | ~120 MB of assets; the debug page renders every sprite with the overlaid `.r` contour — *status: done; 147 MB (of which music 62 MB unchanged, video 20 MB), 33 atlases on 44 pages, `#/dovez/debug/assets`, see `docs/formats/dovez-assets.md`* |
 | **M7** | ⚠ **Decode DoveZ `.dat`** (risk block) | 1–2 w | `opaque` below 5 %; the debug view draws routes and shot patterns — *status: done; grammar from `LadeDaten`, 27/27 byte-identical, **0 bytes open** (named or provably unread), route interpreter bit-identical to the reference simulator, `#/dovez/debug/level`, see `docs/formats/dovez-level-dat.md`. A start tick before 0 (`Me.560`) runs in the port (`from=` negative). Open: comparison against the original* |
 | **M8** | DoveZ engine: parallax, both ships, coop, radio system, bosses, video, campaign | 3–5 w | campaign playable to the end — *status: implemented (no original to compare against); mechanics statically from the EXE (`docs/measurements/dovez-runtime.md`, tick 16 ms). Playable via `#/dovez`: timeline with lead-in, layers and landscape, effect animations, enemies with routes, parts and weapons, ship with main shot, hits, contact, power-ups, level excursion; death states with sparks, explosions, popups and shaking; checkpoint gate with snapshot and restart; HUD; audio, radio with ticker, streamed music; all 27 levels run through headless. Plus secondary weapons and all shot types, particles (D-Tonator) and force (D-Phyton), beam with combo, Super-Nova, boss finale (state 4), shockwave as a gameplay effect, ship drawing from SpielMoveDove, continue/pause with highscore list, coop input (`players=2`), procedural backgrounds, weather, water, overlays and special sequences (tutorial start). Campaign per `LevelSkript`: loading screen with progress or mosaic, transition of player values from level to level, save screen and 21 saves (JSON at the host), cutscenes as a `<video>` texture, outro, credits, `FadeOut`, epilogue from the second playthrough on. Start logos (glitch, tunnel), intro and main menu with all pages, name entry, bonus and options (volume levels, force key, auto-arrange). Inertia („Realistic") as coasting. Plus key configuration with recording, inertia „Realistic", kill counter, easter egg „LOV", debug ship 2 with drones (`ship=2`), vibration via gamepad motors, Russian (menu, ending, radio texts as subtitles), reduced-motion display. All 27 levels are playable to the end with bots (`levels.test.ts`, boss fights in `boss-*.test.ts`, regression replays in `levelReplays.test.ts`, level report `docs/measurements/dovez-levels.md`). Open: the comparison against the original (`docs/playtest-checklist.md`)*
-| **M9** | Polish, performance, accessibility, deployment | 1 w | release — *status: DoveZ in the launcher and installable offline (smoke test), Content Security Policy and security headers, web app manifest with icon, „Motion" setting (`prefers-reduced-motion`), performance test (simulation ≈ 0,2 ms per tick at a 16 ms tick) and size budget in CI. Open: the written clearance from the rights holders (section „Legal finding"), measurements of the draw time on real devices*
+| **M9** | Polish, performance, accessibility, deployment | 1 w | release — *status: DoveZ in the launcher and installable offline (smoke test), Content Security Policy and security headers, web app manifest with icon, „Motion" setting (`prefers-reduced-motion`), performance test (simulation ≈ 0,2 ms per tick at a 16 ms tick) and size budget in CI. The permission of the rights holder has been obtained according to the repository owner (section „Legal finding"). Open: measurements of the draw time on real devices; the remaining work is specified in [`docs/specs/README.md`](README.md)*
 
 **Shortest path to the first playable level:** M0 → M1 (only `LevelDat` +
 `BmpDecoder`) → M2 (`--only=level1`, without audio) → M3. Realistically **~2 weeks**.
@@ -824,6 +825,11 @@ release requires written clearance** — to be clarified before M9,
 not after. *(M8: repository and site have been public since 2026-09-28 by decision
 of the repository owner; delivery via Cloudflare Workers Builds,
 `wrangler.jsonc`.)*
+
+*(M9)* **According to the repository owner, the permission of the rights holder to use
+the original assets has been obtained.** The proof is not part of this repository. The
+findings above describe what the original files themselves say and remain as recorded;
+the clearance is no longer an open item of M9.
 
 ---
 

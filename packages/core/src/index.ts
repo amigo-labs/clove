@@ -94,9 +94,11 @@ export type {
   KeyAction,
   KeyState,
   KeyValueStore,
+  LevelProbe,
   LocalLabel,
   PadLayout,
   PointerState,
+  ProbeEntity,
   RenderResolution,
   ScaleMode,
 } from "./shell/GameModule";

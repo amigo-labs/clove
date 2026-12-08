@@ -11,7 +11,16 @@
     "typescript/consistent-type-imports": "error",
     "import/no-cycle": "error"
   },
-  "ignorePatterns": ["original-dove/**", "original-dovez/**", "assets/**", "tools/**"],
+  "ignorePatterns": [
+    "original-dove/**",
+    "original-dovez/**",
+    "assets/**",
+    "tools/**",
+    ".agents/skills/**",
+    ".agents/sync.mjs",
+    ".agents/skills.lock.json",
+    ".claude/**"
+  ],
   "overrides": [
     {
       "files": ["packages/*/src/sim/**"],

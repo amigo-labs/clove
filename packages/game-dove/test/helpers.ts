@@ -1,5 +1,5 @@
 import { AssetStore, type Fetch } from "@clove/core";
-import { join } from "node:path";
+import { readAsset } from "../../../tests/assetsRoot";
 import { loadLevel } from "../src/data/loadLevel";
 import type { LevelAsset } from "@clove/formats";
 import {
@@ -11,12 +11,13 @@ import {
   type SimOptions,
 } from "../src/sim";
 
-const ASSETS = join(import.meta.dir, "../../../assets");
-
 const fileFetch: Fetch = async (url) => {
-  const file = Bun.file(join(ASSETS, url));
-  const ok = await file.exists();
-  return { ok, status: ok ? 200 : 404, arrayBuffer: () => file.arrayBuffer() };
+  const bytes = await readAsset(url);
+  return {
+    ok: bytes !== undefined,
+    status: bytes ? 200 : 404,
+    arrayBuffer: async () => (bytes ?? new Uint8Array(0)).buffer,
+  };
 };
 
 let store: Promise<AssetStore> | undefined;

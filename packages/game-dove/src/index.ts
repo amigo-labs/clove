@@ -137,6 +137,12 @@ const dove: GameModule = {
         const w = flow.playing;
         return w ? doveHud(w, ss, env.german, bound) : null;
       },
+      async probe() {
+        const w = flow.playing;
+        if (!w) return null;
+        const { probeWorld } = await import("./debug/probe");
+        return probeWorld(w, replaySeed);
+      },
       replay: () => ({
         version: 1,
         game: "dove",
