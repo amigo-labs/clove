@@ -39,6 +39,8 @@ in the settings. **M9**
 security headers, a size budget and a performance test; still open are the written
 clearance from the rights holders and the comparison against the original (which is not available to play).
 
+- **Open work:** [`docs/specs/README.md`](docs/specs/README.md) — feature specs with
+  acceptance criteria for the rest of M9 (order, dependencies, backlog).
 - **Design spec:** [`docs/specs/2026-09-07-dove-dovez-browser-port.md`](docs/specs/2026-09-07-dove-dovez-browser-port.md)
   — format findings, architecture, asset pipeline, verification strategy,
   milestones and risks.
