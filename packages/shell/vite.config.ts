@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig, transformWithOxc, type Plugin } from "vite";
+import { pinMiddleware } from "./scripts/pinStore.ts";
 import { APP_CACHE_PREFIX, ASSET_CACHE } from "./src/cacheNames.ts";
 
 /**
@@ -34,6 +35,23 @@ function chiptuneWorklet(): Plugin {
           source: readFileSync(join(dir, name)),
         });
       }
+    },
+  };
+}
+
+/**
+ * Verifikations-Pins (`?pin=1`): `dev` und `preview` nehmen den Pin des Browsers unter
+ * `__pin` an und legen ihn in `docs/verification/pins/` ab. Die gebaute Site enthält
+ * davon nichts; ohne den Endpunkt lädt der Browser die Dateien herunter.
+ */
+function pinEndpoint(): Plugin {
+  return {
+    name: "clove-pin-endpoint",
+    configureServer(server) {
+      server.middlewares.use(pinMiddleware);
+    },
+    configurePreviewServer(server) {
+      server.middlewares.use(pinMiddleware);
     },
   };
 }
@@ -153,5 +171,5 @@ export default defineConfig({
   base: "./",
   build: { target: "es2023", assetsInlineLimit: 0 },
   server: { port: 5173 },
-  plugins: [chiptuneWorklet(), appManifest(), staticHeaders(), serviceWorker()],
+  plugins: [chiptuneWorklet(), pinEndpoint(), appManifest(), staticHeaders(), serviceWorker()],
 });

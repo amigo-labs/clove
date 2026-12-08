@@ -10,7 +10,8 @@
     "smoke": "vite build && bun scripts/smoke.ts",
     "perf:render": "vite build && bun scripts/perf-render.ts",
     "frames": "vite build && bun scripts/frames.ts",
-    "browsers": "playwright-core install --with-deps chromium"
+    "browsers": "playwright-core install --with-deps chromium",
+    "pin": "vite build && bun scripts/pin.ts"
   },
   "dependencies": {
     "@clove/audio": "workspace:*",

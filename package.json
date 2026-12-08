@@ -22,6 +22,8 @@
     "perf": "bun scripts/perf.ts",
     "perf:render": "bun run --cwd packages/shell perf:render",
     "frames": "bun run --cwd packages/shell frames",
+    "pin:serve": "bun run --cwd packages/shell dev",
+    "pin:drive": "bun run --cwd packages/shell pin",
     "budget": "bun scripts/budget.ts",
     "levels:report": "bun scripts/dovez-levels.ts"
   },
