@@ -598,11 +598,26 @@ export class World {
       vibrate: (s: number, t: number, p: number) => this.rumble.add(s, t, p),
     };
     return Object.defineProperties(host, {
-      tick: { get: () => this.tick, set: (v: number) => void (this.tick = v) },
+      tick: {
+        get: () => this.tick,
+        set: (v: number) => {
+          this.tick = v;
+        },
+      },
       levelLength: { get: () => this.level.levelLength },
       layer0Speed: { get: () => this.layers[0]!.speed },
-      background: { get: () => this.background, set: (v: number) => void (this.background = v) },
-      backgroundX: { get: () => this.backgroundX, set: (v: number) => void (this.backgroundX = v) },
+      background: {
+        get: () => this.background,
+        set: (v: number) => {
+          this.background = v;
+        },
+      },
+      backgroundX: {
+        get: () => this.backgroundX,
+        set: (v: number) => {
+          this.backgroundX = v;
+        },
+      },
       nova: { get: () => this.nova },
       stillCapture: { get: () => this.noFlash },
       horn: { get: () => this.inputs[0]?.horn === true },
