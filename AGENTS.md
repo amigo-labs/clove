@@ -112,7 +112,10 @@ The replays are the complete regression net. Breaking these breaks them.
    `assets:check`, and do not change converter options or versions, in a session that has
    no originals. `assets:verify` (the CI gate) works without them and must stay green.
 3. Assets are never in the JS bundle; they load per bundle from the manifest.
-4. Encoders that are not bit-reproducible (Opus) are only re-run with `--force-encode`
+4. The MIT licence (`LICENSE`) covers the code only. The assets remain the property of
+   their authors and are used with permission; never describe them as MIT-licensed, and
+   never copy them into another project.
+5. Encoders that are not bit-reproducible (Opus) are only re-run with `--force-encode`
    plus review (`docs/formats/dovez-assets.md`).
 
 ## Hard rules — budget and generated documents

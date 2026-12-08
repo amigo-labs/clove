@@ -236,6 +236,15 @@ DOVE and DoveZ are by **Markus „Kauto" Madeja**. Thanks for the two games that
 make this port possible in the first place. If you enjoyed them, you can support
 him here: [ko-fi.com/kautode](https://ko-fi.com/kautode).
 
+## Licence
+
+The **source code** of this project is licensed under the MIT License, see
+[`LICENSE`](LICENSE). That covers the code only. The **original game assets** of DOVE and
+DoveZ — everything under `assets/`, in original or converted form: graphics, sounds, music,
+levels, texts, voice recordings — remain the property of their authors. They are used here
+with permission and are **not** under the MIT License; the licence of the code gives no
+right to reuse them.
+
 ## Legal
 
 The original files of both games grant **no** freeware or distribution permission; for
