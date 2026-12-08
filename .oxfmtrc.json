@@ -7,6 +7,10 @@
     "assets/**",
     "packages/*/test/replays/**",
     "bun.lock",
-    "**/*.md"
+    "**/*.md",
+    ".agents/skills/**",
+    ".agents/sync.mjs",
+    ".agents/skills.lock.json",
+    ".claude/**"
   ]
 }

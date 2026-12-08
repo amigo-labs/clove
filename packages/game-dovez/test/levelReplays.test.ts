@@ -7,52 +7,25 @@
  */
 import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
-import { NO_INPUT } from "../src/sim/player";
-import { World } from "../src/sim/world";
-import { LEVEL_SLUGS, loadTestLevel } from "./assets";
-import { botFor } from "./levelBots";
-import { stateHash } from "./stateHash";
+import { LEVEL_SLUGS } from "./assets";
+import { playLevel, type LevelReplay } from "./levelReplay";
 
 const FILE = join(import.meta.dir, "replays/levels.json");
-const STEP = 500;
-const MAX = 60_000;
-
-interface Replay {
-  state: number;
-  ticks: number;
-  score: number;
-  hashes: number[];
-}
-
-async function play(slug: string): Promise<Replay> {
-  const { level, sprites } = await loadTestLevel(slug);
-  const w = new World(level, sprites, { seed: 1 });
-  const bot = botFor(slug);
-  const hashes: number[] = [];
-  let t = 0;
-  for (; t < MAX && w.state === 0; t++) {
-    for (const p of w.players) p.invulnerable = 2;
-    w.step([bot(w), NO_INPUT]);
-    w.events.length = 0;
-    if ((t + 1) % STEP === 0) hashes.push(stateHash(w));
-  }
-  return { state: w.state, ticks: t, score: w.score[0] ?? 0, hashes };
-}
 
 const update = process.env["UPDATE_REPLAYS"] === "1";
 const golden = update
   ? {}
   : ((await Bun.file(FILE)
       .json()
-      .catch(() => ({}))) as Record<string, Replay>);
-const written: Record<string, Replay> = {};
+      .catch(() => ({}))) as Record<string, LevelReplay>);
+const written: Record<string, LevelReplay> = {};
 
 describe("Level-Replays (Bot, feste Saat)", () => {
   for (const slug of LEVEL_SLUGS) {
     test(
       slug,
       async () => {
-        const run = await play(slug);
+        const run = await playLevel(slug);
         if (update) {
           written[slug] = run;
           return;

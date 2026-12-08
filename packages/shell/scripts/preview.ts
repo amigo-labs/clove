@@ -28,9 +28,15 @@ export async function waitForPreview(port: number): Promise<void> {
   throw new Error("vite preview startet nicht");
 }
 
-/** Chromium ohne GPU: WebGL über SwiftShader, dazu weitere Schalter. */
+/**
+ * Chromium ohne GPU: WebGL über SwiftShader, dazu weitere Schalter. `CLOVE_CHROMIUM`
+ * nennt ein anderes Chromium als das zu playwright-core gepinnte (Sitzungen, in denen
+ * `bun run --cwd packages/shell browsers` nicht laufen darf); CI setzt es nicht.
+ */
 export function launchBrowser(...args: string[]): Promise<Browser> {
+  const executablePath = process.env["CLOVE_CHROMIUM"];
   return chromium.launch({
+    ...(executablePath ? { executablePath } : {}),
     args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", ...args],
   });
 }

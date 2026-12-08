@@ -522,6 +522,12 @@ export async function bootGame(host: GameHost, opts: GameOptions): Promise<GameI
       if (!level || scene !== level || !level.playing) return null;
       return dovezHud(level.world, hudSprite, lang, (a, set) => keyLabel(host, a, set));
     },
+    async probe() {
+      const level = current;
+      if (!level || scene !== level) return null;
+      const { probeWorld } = await import("../debug/probe");
+      return probeWorld(level.world, level.slug);
+    },
     dispose() {
       disposed = true;
       screens.abort();

@@ -429,6 +429,10 @@ async function startGame(
       pointer.dispose();
       touch.dispose();
     });
+    // Verifikations-Pins (`?pin=1`): nur ein Debug-Werkzeug, deshalb erst hier nachgeladen
+    const pin = params["pin"] === "1" ? await import("./debug/pin") : undefined;
+    const pinClock = pin?.createPinClock();
+    if (pin) pin.keepDrawingBuffer(canvas);
     const audio = audioHost(params);
     const ui = new UiHost({
       mount: s.layer,
@@ -466,7 +470,7 @@ async function startGame(
         get reducedMotion() {
           return reducedMotion(settings.motion, motionQuery?.matches ?? false);
         },
-        now: () => performance.now(),
+        now: pinClock ? pinClock.now : () => performance.now(),
         storage: storageFor(storage, id),
         exit: () => {
           location.hash = "#/";
@@ -480,6 +484,19 @@ async function startGame(
       return;
     }
     running = instance;
+    if (pin && pinClock) {
+      s.onDispose(
+        pin.attachPin({
+          game: id,
+          params,
+          canvas,
+          root: s.root,
+          instance,
+          clock: pinClock,
+          settings: () => settings,
+        }),
+      );
+    }
     if (instance.hud) {
       const hud = instance.hud.bind(instance);
       const hudView = new HudView(s, t, hud, () => settings.hud === "modern");
