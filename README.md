@@ -72,9 +72,20 @@ bun run perf           # simulation time per tick, all DoveZ levels
 bun run perf:render    # drawing in the browser per scene: frame callbacks, draw calls, uploads, allocations
 bun run frames         # reference frames of fixed scenes against packages/shell/scripts/frames.json
 bun run levels:report  # regenerate docs/measurements/dovez-levels.md
+bun run pin:serve      # dev server that also stores verification pins (open a game with ?pin=1, F2 in a level)
+bun run pin:drive      # reshoot <id|latest> | shoot … | selftest: pins without a person, headless
 
 bun run --cwd packages/shell dev   # launcher at http://localhost:5173
 ```
+
+**Verification pins** ([`docs/verification/pins/README.md`](docs/verification/pins/README.md))
+are the tool for visual co-debugging and for working the
+[playtest checklist](docs/playtest-checklist.md) against the original: with `pin=1` in the
+URL, `F2` holds a level, a click marks the spot, a note says what is wrong; the pin (canvas
+picture, game, level, tick, seed, display mode, nearby objects, console) is what an agent
+reads (skill `verify-pin`), and `bun run pin:drive reshoot` restores level, seed and tick
+headlessly to compare after a fix. Debug only: the module loads with the URL option, and the
+simulation does not know it.
 
 Coding agents read [`AGENTS.md`](AGENTS.md) (hard rules, gotchas, spec workflow profile);
 `CLAUDE.md` only imports it. The shared skills (`spec`, `spec-build`, `spec-check`,
@@ -158,7 +169,7 @@ or finger uses it:
 - **Comfort:** DOVE pauses on focus loss; free key binding (see
   above); in DoveZ the second gamepad controls player 2.
 
-URL options: `nosound` (no audio), `nointro=1`, `seed`, `shots=0|1|2`, `walls=1`;
+URL options: `nosound` (no audio), `pin=1` (verification pins), `nointro=1`, `seed`, `shots=0|1|2`, `walls=1`;
 straight into the level with `level=<n>`, for testing `invincible=1`, `from=<tick>`,
 `lives`, `score`, equipment `colour`/`stage`/`options`/`bomb=1`/`shield=1`
 and `screen=<name>` (intro, getready, continue, highscore, outro, credits,

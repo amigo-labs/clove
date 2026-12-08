@@ -31,6 +31,7 @@ against the running original is pending (`docs/playtest-checklist.md`).
 - `assets/dove`, `assets/dovez` — generated assets + `manifest.json`, committed.
 - `tests/` — repo-wide architecture tests. `scripts/` — budget, perf, level report,
   cross-engine replays.
+- `docs/verification/pins/` — verification pins (local, not committed) and their manual.
 - `docs/specs/` — design spec and feature specs; `docs/formats/`, `docs/measurements/` —
   the authoritative references for formats and mechanics (derived from the EXEs).
 
@@ -48,6 +49,8 @@ Read it before implementing; if code and spec disagree, raise it — don't silen
 - `bun run assets:verify` — CI gate: files ≡ manifest ≡ sources/options (hash only)
 - `bun scripts/dovez-levels.ts --check` — level report is up to date
 - `bun run replays:cross` — golden replays and level hashes under Bun and Node
+- `bun run pin:serve` / `bun run pin:drive reshoot|shoot|selftest` — verification pins
+  (`docs/verification/pins/README.md`)
 - `bun run perf`, `perf:render`, `frames` — measurements, local only
 - `bun run --cwd packages/shell dev` — launcher at `http://localhost:5173`
 - `node .agents/skills/qa/scripts/gates.mjs full` — everything CI runs, in one pass
@@ -74,7 +77,12 @@ The replays are the complete regression net. Breaking these breaks them.
    `UPDATE_REPLAYS=1 bun test packages/game-dovez/test/levelReplays.test.ts`), in the same
    commit, with the reason in the commit message. A refactoring, an option that is off,
    a renderer, shell or debug change never moves a hash.
-6. **Optional modernizations** (design spec „Optional modernizations") can be turned off,
+6. **Debug tools never reach the tick.** Verification pins hold a level through the clock
+   the shell hands to the game (`GameHost.now`) and read it through `GameInstance.probe()`,
+   whose code (`src/debug/probe.ts`) is loaded on demand and only reads. No `sim/` module
+   imports from `debug/` (`tests/architecture.test.ts`). If a pin change moves a hash,
+   that change is wrong.
+7. **Optional modernizations** (design spec „Optional modernizations") can be turned off,
    default to the original where the spec says so, and leave the simulation bit-identical
    without them.
 
@@ -130,7 +138,8 @@ The replays are the complete regression net. Breaking these breaks them.
 - **The browser scripts need the Chromium pinned by `playwright-core` 1.56.1**
   (`bun run --cwd packages/shell browsers` installs it; Ubuntu 24.04 at most, hence the
   pinned CI runner). Where that install is not allowed, `CLOVE_CHROMIUM=<path to a
-  chromium binary>` makes `smoke`, `frames` and `perf:render` use another one. `smoke` is fine with it; the `frames` hashes are only valid with the pinned one.
+  chromium binary>` makes `smoke`, `frames`, `perf:render` and `pin:drive` use another
+  one. `smoke` is fine with it; the `frames` hashes are only valid with the pinned one.
 - **`frames` and `perf:render` run locally, not in CI** — the image hashes depend on the
   Chromium version, the times on the machine (SwiftShader). Compare times only relatively.
 - **The dev server registers no service worker.** Offline behaviour and „Install game
@@ -161,6 +170,13 @@ The replays are the complete regression net. Breaking these breaks them.
 - **DOVE saves live in `localStorage`** as `clove:<game>:<key>`; DoveZ saves are JSON at
   the host. The export file format (`amigo-clove-save`, version 1) is defined in
   `packages/core/src/save/SaveFile.ts`; a format change needs a migration step.
+- **A window listener in the capture phase that stops an event also keeps it from the
+  element it was meant for.** The pin dialog handles Enter and Esc in that listener for
+  this reason (`packages/shell/src/debug/pin.ts`); a handler on the textarea never fires.
+- **A WebGL canvas is empty when read outside its own draw** unless it keeps its drawing
+  buffer. Only pin mode turns that on; a screenshot from a script uses Playwright.
+- **The shell environment of a browser script does not carry over** between commands of an
+  agent: set `CLOVE_CHROMIUM` in the same command line as `bun run smoke` / `pin:drive`.
 - **Code comments and test names are German**, documentation and specs are English.
 
 ## Workflow
@@ -169,6 +185,9 @@ The replays are the complete regression net. Breaking these breaks them.
   (Conventional Commits prefix with a scope for new work, e.g. `feat(shell): …`,
   `docs: …`, `ci: …`).
 - Changes reach `main` through pull requests.
+- Visual problems in a running level are reported and verified with **verification pins**
+  (skill `verify-pin`, `docs/verification/pins/README.md`): the user pins a spot with F2,
+  the agent reads the pin and re-shoots level, seed and tick headlessly after the fix.
 - Skills of this repository live in `.agents/skills/` and are mirrored to
   `.claude/skills/`; after editing a repository-own skill run
   `node .agents/sync.mjs --mirror`. `node .agents/sync.mjs --check` fails on a stale mirror
