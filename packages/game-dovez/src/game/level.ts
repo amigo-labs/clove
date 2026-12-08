@@ -251,6 +251,11 @@ export class LevelScene implements Scene {
     return this.opts.name;
   }
 
+  /** Slug des Levels wie in der URL-Option `level`. */
+  get slug(): string {
+    return this.opts.slug;
+  }
+
   frame(now: number): boolean {
     if (this.result) return true;
     if (!this.attached) this.attach();
