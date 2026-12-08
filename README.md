@@ -36,8 +36,10 @@ egg — as a DOM stage); only the levels run in the canvas. Controls default to 
 simple preset (arrows or WASD, auto-fire, shift for the beam) and are configurable
 in the settings. **M9**
 (polish) is in progress: DoveZ is in the launcher and installable offline, there are
-security headers, a size budget and a performance test; still open are the written
-clearance from the rights holders and the comparison against the original (which is not available to play).
+security headers, a size budget and a performance test; still open is the comparison
+against the original (which is not available to play). According to the repository owner,
+the permission of the rights holder for the original assets has been obtained (see
+[Legal](#legal)).
 
 - **Open work:** [`docs/specs/README.md`](docs/specs/README.md) — feature specs with
   acceptance criteria for the rest of M9 (order, dependencies, backlog).
@@ -236,8 +238,9 @@ him here: [ko-fi.com/kautode](https://ko-fi.com/kautode).
 
 ## Legal
 
-For both games there is **no** freeware or distribution permission; for
-DoveZ, reproduction without written permission is explicitly prohibited.
-Repository and site have been **public** since 2026-09-28 by decision of the
-repository owner. The legal finding (section
-„Legal finding" of the design spec) is unaffected by this.
+The original files of both games grant **no** freeware or distribution permission; for
+DoveZ, reproduction without written permission is explicitly prohibited (section
+„Legal finding" of the design spec). **According to the repository owner, the permission
+of the rights holder to use the original assets in this port has been obtained.** The
+proof is not part of this repository. Repository and site have been **public** since
+2026-09-28 by decision of the repository owner.

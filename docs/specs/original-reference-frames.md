@@ -100,7 +100,7 @@ has to record and drop in pictures.
 
 | Assumption | Reason | Risk |
 | ---------- | ------ | ---- |
-| Reference pictures of the original may be committed | According to the repository owner, the permission of the rights holder covers the use of the original assets (README „Legal") | If the owner prefers them outside the repository, AC-05 already makes the tool work without them |
+| Reference pictures of the original may be committed | According to the repository owner, the permission of the rights holder for the original assets has been obtained (README „Legal"); the assets themselves are already committed | Whether recordings of the running original are meant too is the owner's call (open question on where they live); AC-05 makes the tool work without them |
 | About 25 PNGs of 640 × 480 / 800 × 600 are acceptable for the repository size (risk R2) | A few MB once | — |
 | The original's display can be reached by the port exactly with `hud: original`, `resolution: original`, integer scale 1 | That is the design of the display options | A difference here is itself a finding |
 | The person recording has the originals running (design spec: „Reference recordings: available") | Constraint set by the user | Without it AC-09 stays open; README says the original „is not available to play" at the moment |
