@@ -29,7 +29,8 @@ against the running original is pending (`docs/playtest-checklist.md`).
   HUD, gamepad, saves, service worker; browser scripts in `scripts/`.
 - `packages/assetkit` — asset pipeline CLI (Bun, sharp, ffmpeg).
 - `assets/dove`, `assets/dovez` — generated assets + `manifest.json`, committed.
-- `tests/` — repo-wide architecture tests. `scripts/` — budget, perf, level report.
+- `tests/` — repo-wide architecture tests. `scripts/` — budget, perf, level report,
+  cross-engine replays.
 - `docs/specs/` — design spec and feature specs; `docs/formats/`, `docs/measurements/` —
   the authoritative references for formats and mechanics (derived from the EXEs).
 
@@ -46,6 +47,7 @@ Read it before implementing; if code and spec disagree, raise it — don't silen
 - `bun run build` then `bun run budget` — static site and its size budget
 - `bun run assets:verify` — CI gate: files ≡ manifest ≡ sources/options (hash only)
 - `bun scripts/dovez-levels.ts --check` — level report is up to date
+- `bun run replays:cross` — golden replays and level hashes under Bun and Node
 - `bun run perf`, `perf:render`, `frames` — measurements, local only
 - `bun run --cwd packages/shell dev` — launcher at `http://localhost:5173`
 - `node .agents/skills/qa/scripts/gates.mjs full` — everything CI runs, in one pass
@@ -62,7 +64,9 @@ The replays are the complete regression net. Breaking these breaks them.
    `sim/trig.ts`; randomness comes from the seeded generators in the world state.
 3. **DoveZ computes in `Single`** like the original, reproduced with `Math.fround`
    (design spec R3). Its simulation calls `Math.sin`/`cos`/`atan`/`pow`, which are not
-   guaranteed bit-identical between JS engines. Do not add further ones without need.
+   guaranteed bit-identical between JS engines (`docs/determinism.md`). Do not add
+   further ones without need; `bun run replays:cross` (CI) runs the replays under Bun and
+   Node and must agree.
 4. **Time is the tick counter.** One constant per game (`TICK_MS` 14 for DOVE, 16 for DoveZ).
 5. **Golden hashes do not change by accident.** `packages/game-dove/test/replays/*.json`
    and `packages/game-dovez/test/replays/levels.json` are regenerated only for an intended
@@ -131,6 +135,10 @@ The replays are the complete regression net. Breaking these breaks them.
   Chromium version, the times on the machine (SwiftShader). Compare times only relatively.
 - **The dev server registers no service worker.** Offline behaviour and „Install game
   data" exist only in the build (`bun run build`, `vite preview`, `npx wrangler dev`).
+- **Test helpers that the replays use stay free of Bun APIs** (`tests/assetsRoot.ts`,
+  `game-dove/test/helpers.ts`, `game-dovez/test/assets.ts`, `levelReplay.ts`, the bots):
+  `replays:cross` bundles them for Node. `import.meta.main` is true for every module
+  inside such a bundle, so a script with a main guard is never imported by the runner.
 - **Tests read the committed assets, not the originals.** Tests that needed the originals
   were removed; `assets:verify` prints „Originale … nicht vorhanden – Quellenabgleich
   übersprungen" and is still green. That is expected, not a failure to fix.

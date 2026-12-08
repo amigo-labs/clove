@@ -59,6 +59,7 @@ bun run typecheck    # tsc (strict, noUncheckedIndexedAccess)
 bun run lint         # oxlint
 bun run fmt          # oxfmt (writes), fmt:check only checks
 bun run test         # bun test
+bun run replays:cross  # golden replays under Bun and Node, compared (docs/determinism.md)
 
 bun run assets:build   # originals → assets/dove/, assets/dovez/ (incremental; --game=…)
 bun run assets:verify  # CI gate without conversion: files ≡ manifest ≡ sources/options

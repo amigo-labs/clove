@@ -13,11 +13,17 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - run: bun install --frozen-lockfile
       - run: bun run typecheck
       - run: bun run lint
       - run: bun run fmt:check
       - run: bun run test
+      # Dieselben Replays unter Bun (JavaScriptCore) und Node (V8): beide Engines müssen
+      # die committeten Hashes treffen (docs/determinism.md).
+      - run: bun run replays:cross
       # Assets werden lokal einmal gebaut und committet; CI konvertiert nichts, sondern
       # prüft nur Hashes (Dateien ↔ Manifest ↔ Quellen/Optionen).
       - run: bun run assets:verify

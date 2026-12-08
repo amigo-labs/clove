@@ -70,7 +70,13 @@
       "command": "bun run typecheck",
       "needs": []
     },
-    { "id": "lint", "name": "oxlint", "cwd": ".", "command": "bun run lint", "needs": [] },
+    {
+      "id": "lint",
+      "name": "oxlint",
+      "cwd": ".",
+      "command": "bun run lint",
+      "needs": []
+    },
     {
       "id": "fmt",
       "name": "oxfmt",
@@ -85,6 +91,14 @@
       "cwd": ".",
       "command": "bun run test",
       "note": "A red golden replay (packages/game-*/test/replays) means the simulation changed. Regenerate the hashes only for an intended change, in the same commit, with the reason in the commit message.",
+      "needs": ["typecheck"]
+    },
+    {
+      "id": "replays-cross",
+      "name": "replays under Bun and Node",
+      "cwd": ".",
+      "command": "bun run replays:cross",
+      "note": "A divergence between the engines is a finding (docs/determinism.md): report replay, tick range and hashes; do not regenerate hashes to make it green.",
       "needs": ["typecheck"]
     },
     {

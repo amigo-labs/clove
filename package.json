@@ -18,6 +18,7 @@
     "assets:report": "bun packages/assetkit/src/cli.ts report",
     "build": "bun run --cwd packages/shell build",
     "smoke": "bun run --cwd packages/shell smoke",
+    "replays:cross": "bun scripts/replays-cross.ts",
     "perf": "bun scripts/perf.ts",
     "perf:render": "bun run --cwd packages/shell perf:render",
     "frames": "bun run --cwd packages/shell frames",

@@ -677,7 +677,8 @@ for reference screenshots.** Blocking in CI.
 **3. Deterministic replays.** Input recording + tick hash (xxhash32 over
 all state arrays) every 64 ticks, headless in `bun test`, in seconds. Runs in
 CI on **Bun and Node** — a divergence there is an early warning signal for
-floating-point arithmetic that has crept in. Honesty note for `docs/`: this
+floating-point arithmetic that has crept in. *(M9: `bun run replays:cross` runs one
+bundle of the replay runner on both engines, see [`docs/determinism.md`](../determinism.md).)* Honesty note for `docs/`: this
 verifies the port against itself and prevents regressions; it proves
 no fidelity to the original. That is exactly why it needs points 2 and 4 alongside it.
 
