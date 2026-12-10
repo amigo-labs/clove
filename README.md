@@ -107,9 +107,9 @@ The hashes depend on the Chromium version of playwright-core, which is why
 `frames` runs locally and not in CI.
 
 The launcher (`#/`) lists the games (with the key overview of the chosen
-mapping next to them), `#/settings` contains language, audio (master, music, effects, voice),
-display (HUD, scaling, resolution, grid lines, motion), controls (mouse/touch,
-gamepad), the key bindings per game, save export/import and
+mapping next to them), `#/settings` is one page with language, audio (master, music,
+effects, voice), display (HUD, scaling, resolution, grid lines, motion) and controls
+(auto-fire, mouse/touch, gamepad); from there: the key bindings per game, save export/import and
 „Install game data" (only in the build, the dev server registers no
 service worker).
 Start DOVE: `http://localhost:5173/#/dove` (NEO-ARTS logo, title menu).

@@ -11,8 +11,9 @@ import type { TextKey } from "../texts";
 import { ask, onOff, type PageContext } from "./context";
 
 /**
- * Formularseiten der Einstellungen: Ton, Darstellung, Steuerung. Jede Änderung
- * gilt sofort (wie in den Optionen der Spiele); Zurück schließt.
+ * Felder der Einstellungen: Ton, Darstellung, Steuerung. `#/settings` zeigt sie
+ * zusammen auf einer Seite, die Spiele öffnen Ton und Darstellung einzeln. Jede
+ * Änderung gilt sofort; Zurück schließt.
  */
 
 const CHANNELS = ["master", "music", "sfx", "voice"] as const;
@@ -27,32 +28,42 @@ function percent(v: number): string {
   return `${Math.round(v * 100)} %`;
 }
 
+/** Die vier Pegel als Felder. */
+export function audioFields(c: PageContext): UiField[] {
+  const t = c.t();
+  return CHANNELS.map((ch) => {
+    const v = c.settings().volume[ch];
+    return {
+      kind: "range",
+      id: ch,
+      label: t(CHANNEL_TEXT[ch]),
+      min: 0,
+      max: 100,
+      step: 5,
+      value: Math.round(v * 100),
+      text: percent(v),
+    };
+  });
+}
+
+/** Übernimmt einen geänderten Pegel. */
+export function applyAudio(c: PageContext, values: UiValues, changed: string): void {
+  const ch = CHANNELS.find((x) => x === changed);
+  if (ch) c.update({ volume: { ...c.settings().volume, [ch]: Number(values[ch]) / 100 } });
+}
+
+/** Ton als eigene Seite (aus den Optionen der Spiele). */
 export async function audioPage(ui: GameUi, c: PageContext): Promise<void> {
   const t = c.t();
-  const fields = (): UiField[] =>
-    CHANNELS.map((ch) => {
-      const v = c.settings().volume[ch];
-      return {
-        kind: "range",
-        id: ch,
-        label: t(CHANNEL_TEXT[ch]),
-        min: 0,
-        max: 100,
-        step: 5,
-        value: Math.round(v * 100),
-        text: percent(v),
-      };
-    });
   await ask(ui, c, {
     kind: "form",
     title: t("volume"),
-    fields: fields(),
+    fields: audioFields(c),
     actions: [{ id: "back", label: t("back") }],
     back: "back",
     onChange: (values, changed) => {
-      const ch = CHANNELS.find((x) => x === changed);
-      if (ch) c.update({ volume: { ...c.settings().volume, [ch]: Number(values[ch]) / 100 } });
-      return fields();
+      applyAudio(c, values, changed);
+      return audioFields(c);
     },
   });
 }
@@ -65,10 +76,11 @@ function choice<T extends string>(
   return options.find((o) => o === values[id]);
 }
 
-export async function displayPage(ui: GameUi, c: PageContext): Promise<void> {
+/** Die Felder der Darstellung. */
+export function displayFields(c: PageContext): UiField[] {
   const t = c.t();
   const s = c.settings();
-  const fields: UiField[] = [
+  return [
     {
       kind: "choice",
       id: "hud",
@@ -127,30 +139,38 @@ export async function displayPage(ui: GameUi, c: PageContext): Promise<void> {
       hint: t("motionHelp"),
     },
   ];
+}
+
+/** Übernimmt ein geändertes Feld der Darstellung. */
+export function applyDisplay(c: PageContext, v: UiValues, changed: string): void {
+  const patch: Partial<Settings> = {};
+  if (changed === "hud") {
+    const hud = choice(v, "hud", HUD_MODES);
+    if (hud) Object.assign(patch, { hud });
+  } else if (changed === "scale") {
+    const scale = choice(v, "scale", SCALE_MODES);
+    if (scale) Object.assign(patch, { scale });
+  } else if (changed === "resolution") {
+    const resolution = choice(v, "resolution", RESOLUTIONS);
+    if (resolution) Object.assign(patch, { resolution });
+  } else if (changed === "motion") {
+    const motion = choice(v, "motion", MOTION_PREFERENCES);
+    if (motion) Object.assign(patch, { motion });
+  } else if (changed === "scanlines") Object.assign(patch, { scanlines: v["scanlines"] === "on" });
+  else return;
+  c.update(patch);
+}
+
+/** Darstellung als eigene Seite (aus den Optionen der Spiele). */
+export async function displayPage(ui: GameUi, c: PageContext): Promise<void> {
+  const t = c.t();
   await ask(ui, c, {
     kind: "form",
     title: t("display"),
-    fields,
+    fields: displayFields(c),
     actions: [{ id: "back", label: t("back") }],
     back: "back",
-    onChange: (v, changed) => {
-      const patch: Partial<Settings> = {};
-      if (changed === "hud") {
-        const hud = choice(v, "hud", HUD_MODES);
-        if (hud) Object.assign(patch, { hud });
-      } else if (changed === "scale") {
-        const scale = choice(v, "scale", SCALE_MODES);
-        if (scale) Object.assign(patch, { scale });
-      } else if (changed === "resolution") {
-        const resolution = choice(v, "resolution", RESOLUTIONS);
-        if (resolution) Object.assign(patch, { resolution });
-      } else if (changed === "motion") {
-        const motion = choice(v, "motion", MOTION_PREFERENCES);
-        if (motion) Object.assign(patch, { motion });
-      } else if (changed === "scanlines")
-        Object.assign(patch, { scanlines: v["scanlines"] === "on" });
-      c.update(patch);
-    },
+    onChange: (v, changed) => applyDisplay(c, v, changed),
   });
 }
 
@@ -164,51 +184,44 @@ function padStatus(c: PageContext): string {
 }
 
 /** Dauerfeuer, Maus/Touch und Gamepad; die Tastenbelegung hat eigene Seiten je Spiel. */
-export async function controlsPage(ui: GameUi, c: PageContext): Promise<void> {
+export function controlsFields(c: PageContext): UiField[] {
   const t = c.t();
-  const fields = (): UiField[] => {
-    const s = c.settings();
-    return [
-      {
-        kind: "choice",
-        id: "autofire",
-        label: t("autofireUse"),
-        options: onOff(t),
-        value: s.autofire ? "on" : "off",
-        hint: t("autofireHelp"),
-      },
-      { kind: "info", id: "keysHelp", text: t("controlsKeysHelp"), tone: "dim" },
-      {
-        kind: "choice",
-        id: "pointer",
-        label: t("pointerUse"),
-        options: onOff(t),
-        value: s.pointer ? "on" : "off",
-        hint: t("pointerHelp"),
-      },
-      {
-        kind: "choice",
-        id: "gamepad",
-        group: t("gamepad"),
-        label: t("gamepadUse"),
-        options: onOff(t),
-        value: s.gamepad ? "on" : "off",
-      },
-      { kind: "info", id: "pads", text: padStatus(c) },
-      { kind: "info", id: "padHelp", text: t("gamepadHelp"), tone: "dim" },
-    ];
-  };
-  await ask(ui, c, {
-    kind: "form",
-    title: t("controls"),
-    fields: fields(),
-    actions: [{ id: "back", label: t("back") }],
-    back: "back",
-    onChange: (v, changed) => {
-      if (changed === "autofire") c.update({ autofire: v["autofire"] === "on" });
-      if (changed === "pointer") c.update({ pointer: v["pointer"] === "on" });
-      if (changed === "gamepad") c.update({ gamepad: v["gamepad"] === "on" });
-      return fields();
+  const s = c.settings();
+  const pad = t("gamepad");
+  return [
+    {
+      kind: "choice",
+      id: "autofire",
+      label: t("autofireUse"),
+      options: onOff(t),
+      value: s.autofire ? "on" : "off",
+      hint: t("autofireHelp"),
     },
-  });
+    { kind: "info", id: "keysHelp", text: t("controlsKeysHelp"), tone: "dim" },
+    {
+      kind: "choice",
+      id: "pointer",
+      label: t("pointerUse"),
+      options: onOff(t),
+      value: s.pointer ? "on" : "off",
+      hint: t("pointerHelp"),
+    },
+    {
+      kind: "choice",
+      id: "gamepad",
+      group: pad,
+      label: t("gamepadUse"),
+      options: onOff(t),
+      value: s.gamepad ? "on" : "off",
+    },
+    { kind: "info", id: "pads", group: pad, text: padStatus(c) },
+    { kind: "info", id: "padHelp", group: pad, text: t("gamepadHelp"), tone: "dim" },
+  ];
+}
+
+/** Übernimmt ein geändertes Feld der Steuerung. */
+export function applyControls(c: PageContext, v: UiValues, changed: string): void {
+  if (changed === "autofire") c.update({ autofire: v["autofire"] === "on" });
+  if (changed === "pointer") c.update({ pointer: v["pointer"] === "on" });
+  if (changed === "gamepad") c.update({ gamepad: v["gamepad"] === "on" });
 }

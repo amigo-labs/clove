@@ -3,7 +3,6 @@ import {
   settingsItems,
   type GameUi,
   type UiField,
-  type UiForm,
   type UiImage,
   type UiItem,
   type UiReply,
@@ -29,9 +28,9 @@ import { type MenuTexts, menuTexts } from "./menuTexts";
  * und Texte wie `MenuLoop` (`0x559630`) — Neu → Spieler → Schiff → Namen,
  * Laden, Optionen, Bonuslevel, Highscore, Exit —, aber als Folge von
  * `ui.show`-Aufrufen statt der Knopfleiste im Canvas. Die Optionen werden bei
- * jeder Änderung gespeichert (wie bisher im Port). Lautstärke und
- * Tastenbelegung sind die gemeinsamen Seiten der Shell (`ui.settings`), die
- * Vibration aus der Tastenkonfiguration hat eine eigene Seite.
+ * jeder Änderung gespeichert (wie bisher im Port) und stehen auf einer Seite:
+ * Grundeinstellungen und Vibration als Felder, Tastenbelegung, Ton und
+ * Darstellung sind die gemeinsamen Seiten der Shell (`ui.settings`).
  */
 
 export type MenuResult =
@@ -82,17 +81,7 @@ export interface HtmlMenuOptions {
 /** Probeimpuls der Vibrationszeilen: 20 Durchläufe à 18 ms. */
 const PULSE_MS = 360;
 
-type Page =
-  | "main"
-  | "players"
-  | "ship"
-  | "names"
-  | "load"
-  | "options"
-  | "game"
-  | "vibration"
-  | "bonus"
-  | "score";
+type Page = "main" | "players" | "ship" | "names" | "load" | "options" | "bonus" | "score";
 
 /** Der Bildschirm wurde von außen geschlossen (Spiel beendet). */
 const ABORTED = Symbol("aborted");
@@ -225,10 +214,6 @@ class HtmlMenu {
         return this.loadPage();
       case "options":
         return this.optionsPage();
-      case "game":
-        return this.gamePage();
-      case "vibration":
-        return this.vibrationPage();
       case "bonus":
         return this.bonusPage();
       case "score":
@@ -352,29 +337,116 @@ class HtmlMenu {
     return slot ? { kind: "load", slot: Number(slot) } : "main";
   }
 
+  /** Pads mit Vibrationsmotor, die die Optionen zeigen (höchstens zwei Spieler). */
+  private pads(): number {
+    return Math.min(2, this.o.pads?.() ?? 0);
+  }
+
+  /** Felder der Optionen: drei Schalter (Seite 31), je Pad mit Motor Vibration und Stärke (Seite 33). */
+  private optionFields(pads: number): UiField[] {
+    const g = this.t.game;
+    const kt = this.t.keys;
+    const c = this.config;
+    const out: UiField[] = [
+      choiceField("forceKey", g.forceKey, c.qNormal),
+      choiceField("arrange", g.arrange, c.autoArrange),
+      choiceField("inertia", g.inertia, c.realistic),
+    ];
+    for (let pad = 0; pad < pads; pad++) {
+      const group = `${kt.vibration} Pad ${pad + 1}`;
+      const s = c.vibrationStrength[pad]!;
+      out.push(
+        {
+          kind: "choice",
+          id: `vibration${pad}`,
+          group,
+          label: kt.vibration,
+          options: [
+            { value: "on", label: kt.bool[0] },
+            { value: "off", label: kt.bool[1] },
+          ],
+          value: c.vibration[pad] ? "on" : "off",
+        },
+        {
+          kind: "range",
+          id: `strength${pad}`,
+          group,
+          label: kt.strength,
+          min: 500,
+          max: 10000,
+          step: 500,
+          value: s,
+          text: (s / 1000).toFixed(1).replace(".", kt.decimal),
+        },
+      );
+    }
+    return out;
+  }
+
+  /** Übernimmt die Werte; das Pad des geänderten Felds (`changed`) bekommt einen Probeimpuls. */
+  private applyOptions(v: UiValues, pads: number, changed?: string): void {
+    const c = this.config;
+    const flag = (id: string, d: boolean) => (v[id] === undefined ? d : v[id] === "on");
+    const on: [boolean, boolean] = [c.vibration[0], c.vibration[1]];
+    const s: [number, number] = [c.vibrationStrength[0], c.vibrationStrength[1]];
+    for (let pad = 0; pad < pads; pad++) {
+      on[pad] = flag(`vibration${pad}`, on[pad]!);
+      const x = v[`strength${pad}`];
+      if (x !== undefined) s[pad] = Math.max(500, Math.min(10000, Math.round(+x / 500) * 500));
+    }
+    const next: DovezConfig = {
+      ...c,
+      qNormal: flag("forceKey", c.qNormal),
+      autoArrange: flag("arrange", c.autoArrange),
+      realistic: flag("inertia", c.realistic),
+      vibration: on,
+      vibrationStrength: s,
+    };
+    if (
+      next.qNormal !== c.qNormal ||
+      next.autoArrange !== c.autoArrange ||
+      next.realistic !== c.realistic ||
+      on[0] !== c.vibration[0] ||
+      on[1] !== c.vibration[1] ||
+      s[0] !== c.vibrationStrength[0] ||
+      s[1] !== c.vibrationStrength[1]
+    )
+      this.setConfig(next);
+    const [, kind, pad] = /^(vibration|strength)(\d)$/.exec(changed ?? "") ?? [];
+    if (pad !== undefined) {
+      const p = Number(pad);
+      this.pulse(p, kind === "strength" ? s[p]! / 10000 : 1);
+    }
+  }
+
   /**
-   * Seite 30, im Aufbau wie die Optionen von DOVE: Grundeinstellungen des Spiels,
-   * die gemeinsamen Seiten der Shell (Tastenbelegung, Ton, Darstellung), Vibration
-   * (nur mit Pad mit Motor), (Bonus), Zurück.
+   * Seite 30 als ein Formular: die Grundeinstellungen des Spiels und die Vibration
+   * (nur mit Pad mit Motor) als Felder, jede Änderung gilt sofort; als Aktionen die
+   * gemeinsamen Seiten der Shell (Tastenbelegung, Ton, Darstellung), (Bonus), Zurück.
    */
   private async optionsPage(): Promise<Page> {
     const m = this.t.options(this.bonusOn);
     const n = m.entries.length;
-    const shared = this.o.ui.settings ? settingsItems(this.o.lang) : [];
-    const items: UiItem[] = [
-      // ausgeschrieben wie der Titel der Seite (das Original kürzt „Grundeins.“)
-      { id: "game", label: this.t.game.title },
-      ...shared,
-      ...(this.pads() > 0 ? [{ id: "vibration", label: this.t.keys.vibration }] : []),
-      // ohne „Lautstärke“ und „Tastenkonfiguration“ bleibt vom Original der Bonus (Index 3)
-      ...(n === 5 ? [{ id: "bonus", label: m.entries[3]! }] : []),
-      { id: "back", label: m.entries[n - 1]! },
-    ];
-    const r = await this.menu("options", m.title, items);
+    const pads = this.pads();
+    const r = await this.ask("options", {
+      kind: "form",
+      title: m.title,
+      fields: this.optionFields(pads),
+      actions: [
+        ...(this.o.ui.settings ? settingsItems(this.o.lang) : []),
+        // ohne „Lautstärke“ und „Tastenkonfiguration“ bleibt vom Original der Bonus (Index 3)
+        ...(n === 5 ? [{ id: "bonus", label: m.entries[3]! }] : []),
+        { id: "back", label: m.entries[n - 1]! },
+      ],
+      back: "back",
+      sounds: this.sounds,
+      onChange: (v, changed) => {
+        this.applyOptions(v, pads, changed);
+        return this.optionFields(pads);
+      },
+    });
+    if (r.values) this.applyOptions(r.values, pads);
     switch (r.id) {
-      case "game":
-      case "vibration":
-        return r.id;
       case "keys":
       case "audio":
       case "display":
@@ -387,122 +459,6 @@ class HtmlMenu {
       default:
         return "main";
     }
-  }
-
-  /** Pads mit Vibrationsmotor, die die Vibrationsseite zeigt (höchstens zwei Spieler). */
-  private pads(): number {
-    return Math.min(2, this.o.pads?.() ?? 0);
-  }
-
-  /** Formular mit Zurück; jede Änderung gilt sofort. */
-  private form(page: Page, screen: Omit<UiForm, "kind" | "back" | "sounds">): Promise<UiReply> {
-    return this.ask(page, { kind: "form", back: "back", sounds: this.sounds, ...screen });
-  }
-
-  /** Seite 31: drei Schalter. */
-  private async gamePage(): Promise<Page> {
-    const g = this.t.game;
-    const c = this.config;
-    const apply = (v: UiValues) => {
-      const on = (id: string, d: boolean) => (v[id] === undefined ? d : v[id] === "on");
-      const cur = this.config;
-      const next = {
-        ...cur,
-        qNormal: on("forceKey", cur.qNormal),
-        autoArrange: on("arrange", cur.autoArrange),
-        realistic: on("inertia", cur.realistic),
-      };
-      if ((["qNormal", "autoArrange", "realistic"] as const).some((k) => next[k] !== cur[k]))
-        this.setConfig(next);
-    };
-    const r = await this.form("game", {
-      title: g.title,
-      fields: [
-        choiceField("forceKey", g.forceKey, c.qNormal),
-        choiceField("arrange", g.arrange, c.autoArrange),
-        choiceField("inertia", g.inertia, c.realistic),
-      ],
-      actions: [{ id: "back", label: this.t.back }],
-      onChange: (v) => apply(v),
-    });
-    if (r.values) apply(r.values);
-    return "options";
-  }
-
-  /**
-   * Vibration und Stärke je Pad mit Motor (mit Probeimpuls), aus der
-   * Tastenkonfiguration des Originals (Seite 33); gilt sofort.
-   */
-  private async vibrationPage(): Promise<Page> {
-    const kt = this.t.keys;
-    const pads = this.pads();
-    const strength = (v: number) => (v / 1000).toFixed(1).replace(".", kt.decimal);
-    const fields = (): UiField[] => {
-      const c = this.config;
-      const out: UiField[] = [];
-      for (let pad = 0; pad < pads; pad++) {
-        out.push(
-          {
-            kind: "choice",
-            id: `vibration${pad}`,
-            group: `Pad ${pad + 1}`,
-            label: kt.vibration,
-            options: [
-              { value: "on", label: kt.bool[0] },
-              { value: "off", label: kt.bool[1] },
-            ],
-            value: c.vibration[pad] ? "on" : "off",
-          },
-          {
-            kind: "range",
-            id: `strength${pad}`,
-            group: `Pad ${pad + 1}`,
-            label: kt.strength,
-            min: 500,
-            max: 10000,
-            step: 500,
-            value: c.vibrationStrength[pad]!,
-            text: strength(c.vibrationStrength[pad]!),
-          },
-        );
-      }
-      return out;
-    };
-    /** Vibration übernehmen; das Pad des geänderten Felds (`changed`) bekommt einen Probeimpuls. */
-    const vibration = (vals: UiValues, changed?: string) => {
-      const c = this.config;
-      const on: [boolean, boolean] = [c.vibration[0], c.vibration[1]];
-      const s: [number, number] = [c.vibrationStrength[0], c.vibrationStrength[1]];
-      for (let pad = 0; pad < pads; pad++) {
-        const v = vals[`vibration${pad}`];
-        if (v !== undefined) on[pad] = v === "on";
-        const x = vals[`strength${pad}`];
-        if (x !== undefined) s[pad] = Math.max(500, Math.min(10000, Math.round(+x / 500) * 500));
-      }
-      if (
-        on[0] !== c.vibration[0] ||
-        on[1] !== c.vibration[1] ||
-        s[0] !== c.vibrationStrength[0] ||
-        s[1] !== c.vibrationStrength[1]
-      )
-        this.setConfig({ ...c, vibration: on, vibrationStrength: s });
-      const [, kind, pad] = /^(vibration|strength)(\d)$/.exec(changed ?? "") ?? [];
-      if (pad !== undefined) {
-        const p = Number(pad);
-        this.pulse(p, kind === "strength" ? s[p]! / 10000 : 1);
-      }
-    };
-    const r = await this.form("vibration", {
-      title: kt.vibration,
-      fields: fields(),
-      actions: [{ id: "back", label: this.t.back }],
-      onChange: (vals, changed) => {
-        vibration(vals, changed);
-        return fields();
-      },
-    });
-    if (r.values) vibration(r.values);
-    return "options";
   }
 
   private pulse(pad: number, magnitude: number): void {

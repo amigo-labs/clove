@@ -862,7 +862,20 @@
       }
       .ui-fields {
         display: grid;
+        grid-template-columns: minmax(0, 1fr);
         gap: 0.4rem;
+      }
+      /* schmal: der Wert rutscht unter die Beschriftung statt aus dem Rahmen */
+      @media (max-width: 40rem) {
+        .ui-field {
+          flex-wrap: wrap;
+          gap: 0.25rem 1rem;
+        }
+        .ui-field .ui-value {
+          margin-left: auto;
+          white-space: normal;
+          text-align: right;
+        }
       }
       .ui-group {
         margin: 0.75rem 0 0.15rem;

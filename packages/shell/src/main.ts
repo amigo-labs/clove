@@ -361,9 +361,8 @@ async function messagePage(text: string, signal: AbortSignal, game?: string): Pr
   if (r.id === "back") location.hash = "#/";
 }
 
-/** Zuletzt gewählter Eintrag im Launcher bzw. in den Einstellungen (Vorwahl beim Zurückkehren). */
+/** Zuletzt gewählter Eintrag im Launcher (Vorwahl beim Zurückkehren). */
 let launcherChoice: string | undefined;
-let settingsChoice: string | undefined;
 
 /** Manifest, Spielmodul und Vorab-Bundles laden, mit Ladebalken bis `loading` endet. */
 async function loadGame(
@@ -567,14 +566,7 @@ async function route(): Promise<void> {
     case "settings": {
       document.title = `${t("settings")} — amigo-clove`;
       const ui = showPage(signal);
-      await runPage(() =>
-        settingsMenu(
-          ui,
-          pageContext(signal),
-          settingsChoice,
-          (choice) => (settingsChoice = choice),
-        ),
-      );
+      await runPage(() => settingsMenu(ui, pageContext(signal)));
       if (!signal.aborted) location.hash = "#/";
       return;
     }

@@ -38,6 +38,8 @@ const failures: string[] = [];
 /** Spielkarte im Launcher bzw. Eintrag eines HTML-Menüs. */
 const card = (id: string) => `.ui-item[data-id="#/${id}"]`;
 const item = (id: string) => `.ui-screen[data-kind=menu] .ui-item[data-id="${id}"]`;
+/** Aktion eines Formulars (Einstellungen, Optionen). */
+const action = (id: string) => `.ui-screen[data-kind=form] .ui-item[data-id="${id}"]`;
 
 /** Fehler der Seite sammeln; `requestfailed` nur, solange das Netz da sein soll. */
 /**
@@ -94,9 +96,9 @@ async function checkPauseControls(page: Page, label: string): Promise<void> {
 }
 
 /**
- * DOVE-Titelmenü als HTML: sechs Einträge; die Optionen bieten Spielregeln und
- * die Seiten der Shell, die Tastenbelegung öffnet den gemeinsamen Editor; Esc
- * führt zurück bis zum Titel.
+ * DOVE-Titelmenü als HTML: sechs Einträge; die Optionen sind eine Seite mit den
+ * Spielregeln und den Seiten der Shell als Aktionen, die Tastenbelegung öffnet
+ * den gemeinsamen Editor; Esc führt zurück bis zum Titel.
  */
 async function checkDoveMenus(page: Page, label: string): Promise<void> {
   await page.goto(`${ORIGIN}/#/dove?nointro=1&nosound`);
@@ -105,20 +107,16 @@ async function checkDoveMenus(page: Page, label: string): Promise<void> {
   await page.waitForSelector(title, { timeout: 30_000 });
   const items = await page.locator(title).count();
   await page.click(`${title}[data-id="4"]`);
-  const options = await page
-    .waitForSelector(`${title}[data-id=keys]`, { timeout: 10_000 })
-    .catch(() => null);
-  await page.click(`${title}[data-id=rules]`).catch(() => undefined);
+  const options = await page.waitForSelector(action("keys"), { timeout: 10_000 }).catch(() => null);
   const form = await page
-    .waitForSelector(".ui-screen[data-kind=form]", { timeout: 10_000 })
+    .waitForSelector('.ui-screen[data-kind=form] [data-field="enemyShots"]', { timeout: 10_000 })
     .catch(() => null);
-  await page.keyboard.press("Escape");
-  await page.click(`${title}[data-id=keys]`).catch(() => undefined);
+  await page.click(action("keys")).catch(() => undefined);
   const keys = await page
     .waitForSelector(".ui-screen[data-kind=form] .ui-key", { timeout: 10_000 })
     .catch(() => null);
   await page.keyboard.press("Escape");
-  await page.waitForSelector(`${title}[data-id=rules]`, { timeout: 10_000 }).catch(() => null);
+  await page.waitForSelector(action("save"), { timeout: 10_000 }).catch(() => null);
   await page.keyboard.press("Escape");
   const back = await page
     .waitForSelector(`${title}[data-id="0"]`, { timeout: 10_000 })
@@ -474,26 +472,31 @@ try {
   );
   if (focused !== "#/settings") failures.push(`launcher: Pfeiltasten ohne Wirkung (${focused})`);
   await page.keyboard.press("Enter");
-  await page.waitForSelector(item("language"));
-  await page.click(item("language"));
-  await page.click(item("en"));
+  // eine Seite: Sprache, Ton, Darstellung und Steuerung als Felder
+  const language = '.ui-screen[data-kind=form] [data-field="language"]';
+  await page.waitForSelector(language);
+  for (let i = 0; i < 4; i++) {
+    if ((await page.locator(`${language} .ui-value`).textContent())?.includes("English")) break;
+    await page.click(language);
+    await page.waitForTimeout(200);
+  }
   await page.waitForFunction(() => document.querySelector(".ui-title")?.textContent === "Settings");
+  const sections = await page.locator(".ui-screen[data-kind=form] .ui-group").allTextContents();
+  if (sections.join("|") !== "Sound|Display|Controls|Gamepad")
+    failures.push(`einstellungen: Abschnitte ${sections.join("|")}`);
   // SwiftShader ist WebGL ohne GPU: die Darstellung muss darauf hinweisen
-  await page.click(item("display"));
   const software = await page
     .waitForSelector('.ui-info[data-info="software"][data-tone="warn"]', { timeout: 10_000 })
     .catch(() => null);
   if (!software) failures.push("einstellungen: Hinweis auf Software-Rendering fehlt");
-  await page.keyboard.press("Escape");
-  await page.waitForSelector(item("keys:dovez"));
-  await page.click(item("keys:dovez"));
+  await page.click(action("keys:dovez"));
   const dovezKeys = await page
     .waitForSelector(".ui-screen[data-game=dovez] .ui-key", { timeout: 10_000 })
     .catch(() => null);
   if (!dovezKeys) failures.push("einstellungen: Tastenbelegung DoveZ fehlt");
   await page.keyboard.press("Escape");
   await page.evaluate(() => navigator.serviceWorker.ready);
-  await page.click(item("offline"));
+  await page.click(action("offline"));
   for (const [id, timeout] of [
     ["dove", 120_000],
     ["dovez", 300_000],

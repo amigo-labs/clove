@@ -41,7 +41,6 @@ import {
   levelSelectMenu,
   logo,
   optionsForm,
-  optionsMenu,
   titleMenu,
 } from "./menus";
 import { type FlowEnv, type Screen, rndFloat } from "./screen";
@@ -238,7 +237,7 @@ export class Flow {
           await ui.show(infoText(await this.readme(), env.german));
           break;
         case MenuItem.Options:
-          await this.optionsMenu(true);
+          await this.options(true);
           break;
         default:
           break;
@@ -246,35 +245,26 @@ export class Flow {
     }
   }
 
-  /** Optionen: Spielregeln oder eine gemeinsame Seite der Shell, bis Zurück. */
-  private async optionsMenu(persist: boolean): Promise<void> {
-    const ui = this.env.host.ui;
-    let selected = "rules";
-    for (;;) {
-      const r = await ui.show({
-        ...optionsMenu(this.env.german, ui.settings !== undefined),
-        selected,
-      });
-      if (this.disposed) return;
-      selected = r.id;
-      if (r.id === "rules") await this.options(persist);
-      else if (isSettingsPage(r.id)) await ui.settings?.(r.id);
-      else return;
-    }
-  }
-
   /**
-   * Spielregeln: „Speichern“ schreibt die Konfiguration und zeigt „gespeichert“,
-   * „Zurück“ übernimmt die Werte nur für diese Sitzung (wie das Original).
+   * Optionen: „Speichern“ schreibt die Konfiguration und zeigt „gespeichert“,
+   * „Zurück“ übernimmt die Werte nur für diese Sitzung (wie das Original); die
+   * gemeinsamen Seiten der Shell öffnen sich von hier und kehren hierher zurück.
    */
   private async options(persist: boolean): Promise<void> {
+    const ui = this.env.host.ui;
     let saved = false;
     for (;;) {
-      const r = await this.env.host.ui.show(optionsForm(this.config, this.env.german, saved));
+      const r = await ui.show(
+        optionsForm(this.config, this.env.german, saved, ui.settings !== undefined),
+      );
+      if (this.disposed) return;
       if (r.values) this.config = configFrom(this.config, r.values);
-      if (r.id !== "save") return;
-      if (persist) this.saveConfig();
-      saved = true;
+      saved = false;
+      if (r.id === "save") {
+        if (persist) this.saveConfig();
+        saved = true;
+      } else if (isSettingsPage(r.id)) await ui.settings?.(r.id);
+      else return;
     }
   }
 
@@ -304,7 +294,7 @@ export class Flow {
         await this.credits();
         break;
       case "options":
-        await this.optionsMenu(false);
+        await this.options(false);
         break;
       case "levelselect":
         await ui.show(
