@@ -1,5 +1,5 @@
 import type { KeyState } from "@clove/core";
-import { h } from "./dom";
+import { h, touchPrimary } from "./dom";
 import type { ShellText } from "./texts";
 
 /** Virtuelle Tasten: Beschriftung, `KeyboardEvent.code`, Platz im Raster. */
@@ -12,7 +12,8 @@ const PAD = [
 
 /**
  * Touch-Tasten im Overlay: Steuerkreuz links, OK (Enter) und Zurück/Pause (Esc)
- * rechts. Sie erscheinen, sobald ein Finger die Bühne berührt, und speisen
+ * rechts. Auf Touch-Geräten stehen sie von Anfang an da, sonst erscheinen sie,
+ * sobald ein Finger die Bühne berührt (eine Maustaste blendet sie aus); sie speisen
  * gewöhnliche Tastencodes ein — Menüs, Pause und Continue der Spiele
  * funktionieren damit ohne Änderung. Gelenkt wird im Spiel per Ziehen.
  */
@@ -46,7 +47,7 @@ export function createTouchKeys(
     button("OK", "Enter", "ok"),
     button("⏸", "Escape", "back", t("touchBack")),
   );
-  const root = h("div", { class: "touch-keys", hidden: true }, pad, actions);
+  const root = h("div", { class: "touch-keys", hidden: !touchPrimary() }, pad, actions);
   layer.append(root);
   stage.addEventListener(
     "pointerdown",

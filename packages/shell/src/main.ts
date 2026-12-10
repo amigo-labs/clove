@@ -26,7 +26,7 @@ import { KEY_LAYOUT as DOVE_KEYS } from "@clove/game-dove/keys";
 import { DOVEZ_GAMEPAD, DOVEZ_PADS, dovezAllControls } from "@clove/game-dovez/controls";
 import { KEY_LAYOUT as DOVEZ_KEYS, legacyExtraKeys } from "@clove/game-dovez/keys";
 import { controlsElement, controlsTables } from "./controls";
-import { h } from "./dom";
+import { h, touchPrimary } from "./dom";
 import { NAV_BINDINGS, createPadState, padKeys } from "./gamepad";
 import { HudView } from "./hud";
 import { createKeyState } from "./keys";
@@ -239,6 +239,14 @@ function rumble(pad: number, magnitude: number): void {
     .catch(() => undefined);
 }
 
+/**
+ * Debug-Ansichten im Launcher: nur im Entwicklungsserver oder mit `#/?debug`. Ihre Adressen
+ * (`#/<spiel>/debug/…`) gelten immer.
+ */
+function debugLinks(): boolean {
+  return import.meta.env.DEV || /\?(.*&)?debug\b/.test(location.hash);
+}
+
 /** Tastenübersicht eines Spiels als HTML nach den aktuellen Einstellungen. */
 function controlsFor(
   sheet: ControlsSheet,
@@ -254,9 +262,11 @@ function controlsFor(
       pads,
       bindings: bindingsFor(id),
       showPad: settings.gamepad,
-      showPointer: settings.pointer,
+      // auf Touch-Geräten steht statt der Maus-Spalte der Touch-Hinweis
+      showPointer: settings.pointer && !touchPrimary(),
     }),
     t,
+    touchPrimary(),
   );
 }
 
@@ -541,7 +551,9 @@ async function route(): Promise<void> {
           subtitle: t(g.subtitle),
           available: g.playable,
           ...(g.controls ? { controls: g.controls.sheet } : {}),
-          ...(g.debug ? { debug: g.debug.map((d) => ({ path: d.path, label: t(d.label) })) } : {}),
+          ...(g.debug && debugLinks()
+            ? { debug: g.debug.map((d) => ({ path: d.path, label: t(d.label) })) }
+            : {}),
         })),
         signal,
         launcherChoice,

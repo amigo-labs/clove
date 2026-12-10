@@ -27,3 +27,11 @@ export function logicalSize(canvas: HTMLCanvasElement): { width: number; height:
     height: Number(canvas.dataset["logicalHeight"]) || canvas.height,
   };
 }
+
+/**
+ * Ist Touch die erste Eingabe des Geräts (Telefon, Tablet ohne Maus)? Dann zeigt die
+ * Shell die Touch-Tasten von Anfang an und erklärt die Touch-Steuerung.
+ */
+export function touchPrimary(): boolean {
+  return window.matchMedia?.("(hover: none) and (pointer: coarse)").matches === true;
+}

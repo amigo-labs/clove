@@ -172,6 +172,8 @@ interface RendererOptions {
 export class Renderer {
   readonly root = new Container();
   private readonly batches = new Map<string, SpriteBatch>();
+  /** Optionen der Animations-Sprites, je Sprite neu gesetzt (`drawAnims`). */
+  private readonly animPut = scratchOptions();
   private readonly batchList: SpriteBatch[] = [];
   private readonly fxBatches: [(typeof FX_SLOTS)[number], SpriteBatch][];
   private readonly layers = new Map<string, Container>();
@@ -440,33 +442,41 @@ export class Renderer {
     const w = this.world;
     const b = this.batches.get(`anim${l}`);
     if (!b) return;
-    for (const inst of w.anims.items) {
+    // Index-Schleifen und ein wiederverwendetes Optionsobjekt: der Pool hat 301 Plätze und
+    // wird je Bild für jede Ebene durchsucht
+    const items = w.anims.items;
+    const o = this.animPut;
+    for (let n = 0; n < items.length; n++) {
+      const inst = items[n]!;
       if (!inst.active || inst.layer !== l) continue;
-      const a = w.anims.anims[inst.anim]!;
-      a.tracks.forEach((track, i) => {
+      const tracks = w.anims.anims[inst.anim]!.tracks;
+      for (let i = 0; i < tracks.length; i++) {
+        const track = tracks[i]!;
         const st = inst.states[i]!;
-        if (!st.visible) return;
+        if (!st.visible) continue;
         const s = w.surfaces[track.group]?.[st.frame];
         const tex = this.surfaceTexture(s);
-        if (!tex) return;
+        if (!tex) continue;
         const d3d = (w.level.groups[track.group]?.d3d ?? 0) !== 0;
         const x = inst.originX + st.x;
         const y = inst.originY + st.y;
+        o.scaleX = st.scaleX;
+        o.scaleY = st.scaleY;
         if (d3d) {
-          b.put(tex, x, y, {
-            red: st.red,
-            green: st.green,
-            blue: st.blue,
-            alpha: st.alpha,
-            scaleX: st.scaleX,
-            scaleY: st.scaleY,
-            rotation: st.rotation,
-            additive: (a.tracks[i]!.keys[st.key]?.additive ?? 0) !== 0,
-          });
+          o.red = st.red;
+          o.green = st.green;
+          o.blue = st.blue;
+          o.alpha = st.alpha;
+          o.rotation = st.rotation;
+          o.additive = (track.keys[st.key]?.additive ?? 0) !== 0;
+          b.put(tex, x, y, o);
         } else {
-          b.put(tex, Math.floor(x), Math.floor(y), { scaleX: st.scaleX, scaleY: st.scaleY });
+          o.red = o.green = o.blue = o.alpha = 1;
+          o.rotation = 0;
+          o.additive = false;
+          b.put(tex, Math.floor(x), Math.floor(y), o);
         }
-      });
+      }
     }
   }
 

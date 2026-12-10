@@ -97,9 +97,17 @@ function keys(list: readonly string[]): (Node | string)[] {
   return list.flatMap((k, i) => (i === 0 ? [h("kbd", {}, k)] : [" / ", h("kbd", {}, k)]));
 }
 
-/** Die Übersicht als HTML: je Abschnitt eine Tabelle Aktion | Tastatur | Gamepad | Maus. */
-export function controlsElement(tables: readonly ControlsTable[], t: ShellText): HTMLElement {
+/**
+ * Die Übersicht als HTML: je Abschnitt eine Tabelle Aktion | Tastatur | Gamepad | Maus.
+ * `touch` stellt die Touch-Steuerung voran (Geräte, auf denen Touch die erste Eingabe ist).
+ */
+export function controlsElement(
+  tables: readonly ControlsTable[],
+  t: ShellText,
+  touch = false,
+): HTMLElement {
   const box = h("div", { class: "controls-sheet" });
+  if (touch) box.append(h("p", { class: "controls-touch" }, t("touchHelp")));
   for (const tab of tables) {
     const head = h(
       "tr",

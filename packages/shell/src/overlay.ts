@@ -52,7 +52,9 @@ export function toggleFullscreen(): void {
 export function createStage(canvas: HTMLCanvasElement, options: StageOptions): Stage {
   const scan = h("div", { class: "scanlines", "aria-hidden": "true" });
   const full = h("button", { class: "fullscreen", type: "button", tabindex: "-1" }, "⛶");
-  const layer = h("div", { class: "overlay" }, scan);
+  // nur im Hochformat auf Touch-Geräten sichtbar (CSS), im freien Rand über dem Spielbild
+  const rotate = h("p", { class: "rotate-hint" }, options.t("rotateHint"));
+  const layer = h("div", { class: "overlay" }, scan, rotate);
   if (fullscreenSupported()) layer.append(full);
   const root = h("div", { class: "stage" }, canvas, layer);
   const listeners = new Set<(r: GameRect) => void>();

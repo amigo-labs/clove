@@ -72,9 +72,10 @@ The replays are the complete regression net. Breaking these breaks them.
    Node and must agree.
 4. **Time is the tick counter.** One constant per game (`TICK_MS` 14 for DOVE, 16 for DoveZ).
 5. **Golden hashes do not change by accident.** `packages/game-dove/test/replays/*.json`
-   and `packages/game-dovez/test/replays/levels.json` are regenerated only for an intended
-   simulation change (`bun packages/game-dove/scripts/record-replay.ts`,
-   `UPDATE_REPLAYS=1 bun test packages/game-dovez/test/levelReplays.test.ts`), in the same
+   and `packages/game-dovez/test/replays/levels.json` and `deaths.json` are regenerated only
+   for an intended simulation change (`bun packages/game-dove/scripts/record-replay.ts`,
+   `UPDATE_REPLAYS=1 bun test packages/game-dovez/test/levelReplays.test.ts`, the same with
+   `deathReplays.test.ts` for the runs with deaths and checkpoint reloads), in the same
    commit, with the reason in the commit message. A refactoring, an option that is off,
    a renderer, shell or debug change never moves a hash.
 6. **Debug tools never reach the tick.** Verification pins hold a level through the clock
