@@ -185,7 +185,43 @@ export interface Carry {
   readonly drones?: Readonly<Drones>;
 }
 
+/** Stellen, die eine eigene `EnemyWorld` halten (jede mit dem Stand ihres letzten Aufrufs). */
+type EnemyWorldSlot =
+  | "caller"
+  | "step"
+  | "contact"
+  | "shotHost"
+  | "droneWorld"
+  | "weaponWorld"
+  | "companionWorld"
+  | "beamWorld";
+
+type Mutable<T> = { -readonly [K in keyof T]: T[K] };
+
+/** Die Schnittstellen der Teilsysteme, je einmal gebaut (`World.hosts`). */
+interface Hosts {
+  effectWorld?: Mutable<EffectWorld>;
+  shotWorld?: Mutable<ShotWorld>;
+  shotHost?: Mutable<ShotHost>;
+  droneWorld?: Mutable<DroneWorld>;
+  weaponWorld?: Mutable<WeaponWorld>;
+  companionWorld?: Mutable<CompanionWorld>;
+  novaWorld?: Mutable<NovaWorld>;
+  beamWorld?: Mutable<BeamWorld>;
+  playerWorld?: Mutable<PlayerWorld>;
+}
+
 export class World {
+  /**
+   * Die Schnittstellen, über die die Teilsysteme die Welt sehen, werden je einmal gebaut und
+   * vor jedem Gebrauch auf den Stand gebracht (Tick, Tempo der Landschaft, Optionen): ein
+   * Tick bräuchte sonst ein gutes Dutzend neuer Objekte mit je bis zu 20 Funktionen. Jede
+   * Stelle hat ihre eigene, damit ein späterer Aufruf einer anderen den Stand nicht ändert.
+   */
+  private readonly hosts: Hosts = {};
+  private readonly enemyWorlds: Partial<Record<EnemyWorldSlot, Mutable<EnemyWorld>>> = {};
+  /** Ziele der Suchwaffen, bis zum nächsten Treffer gültig (`shotHost`). */
+  private shotTargetCache: ShotTarget[] | undefined;
   readonly surfaces: Surface[][];
   readonly layers: LayerState[];
   /** Globale Bildanimation je Gruppe (`group+0x10/+0x14`, `SpielObjektAnimationen`). */
@@ -541,8 +577,8 @@ export class World {
     return false;
   }
 
-  private makeEnemyWorld(): EnemyWorld {
-    return {
+  private makeEnemyWorld(slot: EnemyWorldSlot = "caller"): EnemyWorld {
+    const w = (this.enemyWorlds[slot] ??= {
       tick: this.tick,
       playersMinus1: this.playersMinus1,
       players: this.players,
@@ -573,7 +609,10 @@ export class World {
         this.combo[p] = f32((this.comboHits[p] ?? 0) * 0.1 + 1);
         this.comboHits[p] = (this.comboHits[p] ?? 0) + 1;
       },
-    };
+    });
+    w.tick = this.tick;
+    w.nova = this.nova;
+    return w;
   }
 
   /** Die Umgebung liest und schreibt einige Weltfelder live (`Me.584`, `Me.7CC`, `Me.7C8`). */
@@ -625,7 +664,7 @@ export class World {
   }
 
   private effectWorld(): EffectWorld {
-    return {
+    const w = (this.hosts.effectWorld ??= {
       tick: this.tick,
       gravity: this.level.gravity,
       groups: this.level.groups,
@@ -633,7 +672,9 @@ export class World {
       terrain: (x1, y1, x2, y2) => this.hitsTerrain(x1, y1, x2, y2),
       sound: (name) => this.sfx(name),
       bigEnv: this.env.lists.big,
-    };
+    });
+    w.tick = this.tick;
+    return w;
   }
 
   sfx(name: string): void {
@@ -641,7 +682,7 @@ export class World {
   }
 
   private shotWorld(): ShotWorld {
-    return {
+    const w = (this.hosts.shotWorld ??= {
       tick: this.tick,
       playersMinus1: this.playersMinus1,
       players: this.players,
@@ -712,7 +753,9 @@ export class World {
         }
         return false;
       },
-    };
+    });
+    w.tick = this.tick;
+    return w;
   }
 
   /**
@@ -771,22 +814,22 @@ export class World {
   }
 
   private shotHost(): ShotHost {
-    const ew = this.makeEnemyWorld();
-    let targets: ShotTarget[] | undefined;
-    return {
+    const ew = this.makeEnemyWorld("shotHost");
+    this.shotTargetCache = undefined;
+    const w = (this.hosts.shotHost ??= {
       tick: this.tick,
       rnd: this.rnd,
       fx: this.fx,
       gravity: this.level.gravity,
       terrainSpeed: this.layers[TERRAIN_LAYER]!.speed,
       hitEnemies: (x1, y1, x2, y2, damage, owner, sparks) => {
-        targets = undefined;
+        this.shotTargetCache = undefined;
         return this.enemies.hit(x1, y1, x2, y2, damage, owner, ew, { sparks });
       },
       terrain: (x1, y1, x2, y2) => this.hitsTerrain(x1, y1, x2, y2),
       whereRight: (x1, y1, x2, y2) => this.whereColision(true, x1, y1, x2, y2),
       whereLeft: (x1, y1, x2, y2) => this.whereColision(false, x1, y1, x2, y2),
-      targets: () => (targets ??= this.shotTargets()),
+      targets: () => (this.shotTargetCache ??= this.shotTargets()),
       combo: (p) => this.combo[p] ?? 1,
       comboHit: (p) => {
         this.combo[p] = f32((this.combo[p] ?? 1) + 0.1);
@@ -794,7 +837,10 @@ export class World {
       },
       sound: (name) => this.sfx(name),
       spriteSize: (key) => this.sprites.size(key),
-    };
+    });
+    w.tick = this.tick;
+    w.terrainSpeed = this.layers[TERRAIN_LAYER]!.speed;
+    return w;
   }
 
   /** Ziele der Drohnen: wie die der Suchwaffen, aber auch unsichtbare Teile (`0x4E1703` prüft nur Panzerung und Kontur). */
@@ -803,8 +849,8 @@ export class World {
   }
 
   private droneWorld(): DroneWorld {
-    const ew = this.makeEnemyWorld();
-    return {
+    const ew = this.makeEnemyWorld("droneWorld");
+    const w = (this.hosts.droneWorld ??= {
       tick: this.tick,
       rnd: this.rnd,
       fx: this.fx,
@@ -816,12 +862,14 @@ export class World {
       hitEnemies: (x1, y1, x2, y2, damage, owner) =>
         this.enemies.hit(x1, y1, x2, y2, damage, owner, ew, { sparks: true }),
       sound: (name) => this.sfx(name),
-    };
+    });
+    w.tick = this.tick;
+    return w;
   }
 
   private weaponWorld(): WeaponWorld {
-    const ew = this.makeEnemyWorld();
-    return {
+    const ew = this.makeEnemyWorld("weaponWorld");
+    const w = (this.hosts.weaponWorld ??= {
       rnd: this.rnd,
       fx: this.fx,
       out: this.fx.lists.weapons,
@@ -837,12 +885,14 @@ export class World {
       whereLeft: (x1, y1, x2, y2) => this.whereColision(false, x1, y1, x2, y2),
       hitEnemies: (x1, y1, x2, y2, damage, owner) =>
         this.enemies.hit(x1, y1, x2, y2, damage, owner, ew),
-    };
+    });
+    w.drones = this.drones;
+    return w;
   }
 
   private companionWorld(): CompanionWorld {
-    const ew = this.makeEnemyWorld();
-    return {
+    const ew = this.makeEnemyWorld("companionWorld");
+    const w = (this.hosts.companionWorld ??= {
       tick: this.tick,
       rnd: this.rnd,
       fx: this.fx,
@@ -865,7 +915,11 @@ export class World {
         (this.level.weapons[shot.weapon]?.salvos[shot.salvo]?.unblockable ?? 0) !== 0,
       addPoints: (points, x, y, vy, player) => this.addPoints(points, x, y, vy, player),
       sound: (name) => this.sfx(name),
-    };
+    });
+    w.tick = this.tick;
+    w.terrainSpeed = this.layers[TERRAIN_LAYER]?.speed ?? 0;
+    w.autoArrange = this.autoArrange;
+    return w;
   }
 
   /** `SpielSoundOFF`: Schleifen und Level-Töne aus (auch die Schleifentöne der Waffen). */
@@ -879,7 +933,7 @@ export class World {
   }
 
   private novaWorld(): NovaWorld {
-    return {
+    const w = (this.hosts.novaWorld ??= {
       rnd: this.rnd,
       fx: this.fx,
       out: this.fx.lists.nova,
@@ -908,12 +962,14 @@ export class World {
         this.noFlash = true;
         this.env.blenden();
       },
-    };
+    });
+    w.inputs = this.inputs;
+    return w;
   }
 
   private beamWorld(): BeamWorld {
-    const ew = this.makeEnemyWorld();
-    return {
+    const ew = this.makeEnemyWorld("beamWorld");
+    const w = (this.hosts.beamWorld ??= {
       tick: this.tick,
       rnd: this.rnd,
       fx: this.fx,
@@ -936,7 +992,10 @@ export class World {
       sound: (name) => this.sfx(name),
       loop: (name, on, rate) => this.loopSfx(name, on, rate),
       vibrate: (s, t, p) => this.rumble.add(s, t, p),
-    };
+    });
+    w.tick = this.tick;
+    w.qToggles = this.qToggles;
+    return w;
   }
 
   /** Schleifenton an/aus, Ereignis nur beim Wechsel (`GetStatus` des Puffers). */
@@ -949,7 +1008,7 @@ export class World {
   }
 
   private playerWorld(): PlayerWorld {
-    return {
+    const w = (this.hosts.playerWorld ??= {
       terrainSpeed: this.layers[TERRAIN_LAYER]!.speed,
       realistic: this.realistic,
       // in der Beam-Kraftphase entfällt der Tempoabzug unter Wasser
@@ -960,7 +1019,10 @@ export class World {
       kill: (p) => this.killPlayer(p),
       exhaust: (p, dx) => this.exhaust(p, dx),
       vibrate: (s, t, p) => this.rumble.add(s, t, p),
-    };
+    });
+    w.terrainSpeed = this.layers[TERRAIN_LAYER]!.speed;
+    w.realistic = this.realistic;
+    return w;
   }
 
   /** Abgasflamme (`SpielKeysDove` `0x508AAD`): drei additive Glutflecken, länger beim Rückwärtsflug. */
@@ -1119,7 +1181,7 @@ export class World {
 
   /** `SpielFeindberührung`: Landschaft, Gegnerkontakt, Energie, Todessequenz. */
   private contact(): void {
-    const ew = this.makeEnemyWorld();
+    const ew = this.makeEnemyWorld("contact");
     for (const p of this.players) {
       if (p.exitState !== 0) continue;
       if (!p.alive) {
@@ -1585,7 +1647,7 @@ export class World {
     // [4] Power-ups
     if (!this.nova) this.moveSpecials();
     this.moveDove();
-    this.enemies.step(this.makeEnemyWorld());
+    this.enemies.step(this.makeEnemyWorld("step"));
     this.fx.moveBubbles(this.effectWorld(), this.background !== 0);
     // [5] Animationen 4, Landschaft
     if (!this.nova) {
