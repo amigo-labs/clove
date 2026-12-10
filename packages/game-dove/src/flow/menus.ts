@@ -77,10 +77,6 @@ function preview(sprite: SpriteOf, level: number): UiImage {
   return { sprite: sprite(previewImage(level), [0, 0, 320, 240]), alt: levelName(level) };
 }
 
-function back(german: boolean): string {
-  return german ? "Zurück" : "Back";
-}
-
 /** Titel (`0x4AA9E1`): Logo, sechs Menüpunkte, Highscores und Credits daneben. ESC → `escape`. */
 export function titleMenu(
   sprite: SpriteOf,
@@ -142,39 +138,26 @@ export function configFrom(config: Config, v: UiValues): Config {
   };
 }
 
-/** Titel der Spielregeln (die Optionen des Originals). */
-function rulesTitle(german: boolean): string {
-  return german ? "Spielregeln" : "Game rules";
-}
-
 /**
- * Optionen, im Aufbau wie die von DoveZ: die Spielregeln des Originals und die
+ * Optionen auf einer Seite: die Spielregeln des Originals (`Schwierigkeitsgrad`
+ * `0x457E80`: drei Schalter, Speichern, Zurück) und als weitere Aktionen die
  * gemeinsamen Seiten der Shell (`shared`, sofern sie sie anbietet).
  */
-export function optionsMenu(german: boolean, shared: boolean): UiMenu {
-  const lang = german ? "de" : "en";
-  return {
-    kind: "menu",
-    title: german ? "Optionen" : "Options",
-    items: [
-      { id: "rules", label: rulesTitle(german) },
-      ...(shared ? settingsItems(lang) : []),
-      { id: "back", label: back(german) },
-    ],
-    back: "back",
-  };
-}
-
-/** Spielregeln (`Schwierigkeitsgrad` `0x457E80`): drei Schalter, Speichern, Zurück. */
-export function optionsForm(config: Config, german: boolean, saved = false): UiForm {
+export function optionsForm(
+  config: Config,
+  german: boolean,
+  saved = false,
+  shared = false,
+): UiForm {
   const t = OPTIONS_TEXT[german ? "de" : "en"];
   return {
     kind: "form",
-    title: rulesTitle(german),
+    title: german ? "Optionen" : "Options",
     fields: optionFields(config, german),
     ...(saved ? { blocks: [{ kind: "lines", lines: [t.saved], tone: "accent" }] } : {}),
     actions: [
       { id: "save", label: t.save },
+      ...(shared ? settingsItems(german ? "de" : "en") : []),
       { id: "back", label: t.back },
     ],
     back: "back",
@@ -203,7 +186,7 @@ export function infoText(readme: readonly string[], german: boolean): UiText {
     title: "Info",
     blocks: [{ kind: "lines", lines: [...INFO_LINES, ...readme], mono: true }],
     scroll: "manual",
-    done: back(german),
+    done: german ? "Zurück" : "Back",
     back: "done",
   };
 }

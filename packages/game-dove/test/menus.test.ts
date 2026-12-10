@@ -64,6 +64,14 @@ describe("HTML-Bildschirme von DOVE", () => {
       unlocked: [3],
     });
     expect(form.actions.map((a) => a.id)).toEqual(["save", "back"]);
+    // mit den gemeinsamen Seiten der Shell: weitere Aktionen statt eines Menüs davor
+    expect(optionsForm(DEFAULT_CONFIG, true, false, true).actions.map((a) => a.label)).toEqual([
+      "Einstellungen speichern",
+      "Tastenbelegung",
+      "Ton",
+      "Darstellung",
+      "Zurück",
+    ]);
   });
 
   test("Levelauswahl: Level 1 und Freigeschaltete, je mit Vorschaubild", () => {

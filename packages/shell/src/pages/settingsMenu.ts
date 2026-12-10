@@ -1,8 +1,17 @@
-import { SETTINGS_PAGES, type GameUi, type SettingsPage, type UiItem } from "@clove/core";
+import { SETTINGS_PAGES, type GameUi, type SettingsPage, type UiField } from "@clove/core";
 import type { Settings } from "../settings";
 import { ask, type PageContext, type PageGame } from "./context";
 import { offlinePage, savesPage } from "./data";
-import { audioPage, controlsPage, displayPage } from "./forms";
+import {
+  applyAudio,
+  applyControls,
+  applyDisplay,
+  audioFields,
+  audioPage,
+  controlsFields,
+  displayFields,
+  displayPage,
+} from "./forms";
 import { keysPage } from "./keys";
 
 const LANGUAGES: readonly (readonly [Settings["language"], string])[] = [
@@ -11,22 +20,30 @@ const LANGUAGES: readonly (readonly [Settings["language"], string])[] = [
   ["ru", "Русский"],
 ];
 
-async function languagePage(ui: GameUi, c: PageContext): Promise<void> {
+/** Abschnitt: jedes Feld ohne eigene Gruppe bekommt die Überschrift `group`. */
+function section(group: string, fields: readonly UiField[]): UiField[] {
+  return fields.map((f) => ({ ...f, group: f.group ?? group }));
+}
+
+/** Alle Felder der Seite: Sprache, dann Ton, Darstellung und Steuerung als Abschnitte. */
+function allFields(c: PageContext): UiField[] {
   const t = c.t();
-  const current = c.settings().language;
-  const r = await ask(ui, c, {
-    kind: "menu",
-    title: t("language"),
-    items: [
-      { id: "auto", label: t("languageAuto") },
-      ...LANGUAGES.map(([id, label]) => ({ id, label })),
-      { id: "back", label: t("back") },
-    ],
-    selected: current,
-    back: "back",
-  });
-  const lang = r.id === "auto" ? "auto" : LANGUAGES.find(([id]) => id === r.id)?.[0];
-  if (lang && lang !== current) c.update({ language: lang });
+  const locale = c.locale();
+  return [
+    {
+      kind: "choice",
+      id: "language",
+      label: t("language"),
+      options: [
+        { value: "auto", label: t("languageAuto") },
+        ...LANGUAGES.map(([value, label]) => ({ value, label })),
+      ],
+      value: c.settings().language,
+    },
+    ...section(SETTINGS_PAGES.audio[locale], audioFields(c)),
+    ...section(SETTINGS_PAGES.display[locale], displayFields(c)),
+    ...section(t("controls"), controlsFields(c)),
+  ];
 }
 
 /** Eine gemeinsame Seite, wie sie die Spiele über `GameUi.settings` öffnen. */
@@ -48,58 +65,42 @@ export async function settingsPage(
 }
 
 /**
- * `#/settings`: Übersicht aller Seiten. Endet mit Zurück; `onEnter` merkt sich
- * die Seite, damit ein Neuaufbau (Sprachwechsel) dort wieder vorwählt.
+ * `#/settings`: eine Seite mit allen Einstellungen, jede Änderung gilt sofort.
+ * Eigene Seiten haben nur die Tastenbelegung je Spiel, die Spielstände und die
+ * Spieldaten. Endet mit Zurück; ein Sprachwechsel baut die Route neu auf.
  */
-export async function settingsMenu(
-  ui: GameUi,
-  c: PageContext,
-  selected: string | undefined,
-  onEnter: (id: string) => void,
-): Promise<void> {
-  let last = selected;
+export async function settingsMenu(ui: GameUi, c: PageContext): Promise<void> {
   for (;;) {
     const t = c.t();
     const locale = c.locale();
-    const lang = c.settings().language;
-    const items: UiItem[] = [
-      {
-        id: "language",
-        label: t("language"),
-        hint:
-          lang === "auto" ? t("languageAuto") : (LANGUAGES.find(([id]) => id === lang)?.[1] ?? ""),
-      },
-      { id: "audio", label: SETTINGS_PAGES.audio[locale] },
-      { id: "display", label: SETTINGS_PAGES.display[locale] },
-      { id: "controls", label: t("controls") },
-      ...c.games
-        .filter((g) => g.keys)
-        .map((g) => ({ id: `keys:${g.id}`, label: `${SETTINGS_PAGES.keys[locale]} ${g.title}` })),
-      { id: "saves", label: t("saves") },
-      { id: "offline", label: t("offline") },
-      { id: "back", label: t("back") },
-    ];
     const r = await ask(ui, c, {
-      kind: "menu",
+      kind: "form",
       title: t("settings"),
-      items,
-      ...(last ? { selected: last } : {}),
+      fields: allFields(c),
+      actions: [
+        ...c.games
+          .filter((g) => g.keys)
+          .map((g) => ({ id: `keys:${g.id}`, label: `${SETTINGS_PAGES.keys[locale]} ${g.title}` })),
+        { id: "saves", label: t("saves") },
+        { id: "offline", label: t("offline") },
+        { id: "back", label: t("back") },
+      ],
       back: "back",
+      onChange: (values, changed) => {
+        if (changed === "language") {
+          const v = values["language"];
+          const lang = v === "auto" ? "auto" : LANGUAGES.find(([id]) => id === v)?.[0];
+          if (lang) c.update({ language: lang });
+          return;
+        }
+        applyAudio(c, values, changed);
+        applyDisplay(c, values, changed);
+        applyControls(c, values, changed);
+        return allFields(c);
+      },
     });
-    last = r.id;
-    onEnter(r.id);
     const [page, id] = r.id.split(":");
     switch (page) {
-      case "language":
-        await languagePage(ui, c);
-        break;
-      case "audio":
-      case "display":
-        await settingsPage(ui, c, page);
-        break;
-      case "controls":
-        await controlsPage(ui, c);
-        break;
       case "keys":
         await settingsPage(
           ui,

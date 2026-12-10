@@ -511,6 +511,15 @@ and, in portrait, suggests landscape in the free margin above the picture.
 cutscenes) from the whole file: it fetches and caches the file and cuts the requested
 part out as a 206. A cache does not accept a 206, so passing the request on failed.
 
+*(M9)* Settings and options are one page each instead of a menu of sub-pages.
+`#/settings` is a single form — language, then sound, display and controls as
+sections, every change applies at once — with the pages that are more than a few
+fields as actions below it: key bindings per game, saves, game data. The options of
+both games are a single form as well: DOVE its three rule switches, DoveZ its three
+basic settings and, with a gamepad that has a motor, vibration per pad; the shell's
+shared pages (`GameUi.settings`) are actions of that form next to Save/Back. On narrow
+screens the value of a form field wraps below its label.
+
 **Lazy loading — the 270 MB problem.** The manifest groups into bundles:
 
 | Game | Bundle | Size |

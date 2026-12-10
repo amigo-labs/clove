@@ -161,8 +161,7 @@ describe("Hauptmenü (HTML)", () => {
     const { opts, configs } = options(ui);
     await htmlMenu(opts);
     expect(ui.pages).toEqual(["keys", "audio", "display"]);
-    expect(menuAt(ui, 1).items.map((i) => i.label)).toEqual([
-      "Grundeinstellungen",
+    expect(formAt(ui, 1).actions.map((i) => i.label)).toEqual([
       "Tastenbelegung",
       "Ton",
       "Darstellung",
@@ -175,9 +174,7 @@ describe("Hauptmenü (HTML)", () => {
     const pulses: [number, number][] = [];
     const ui = new ScriptUi([
       { id: "options" },
-      { id: "vibration" },
       submitForm("back", { vibration0: "off", strength0: 3000 }),
-      { id: "back" },
       { id: "exit" },
     ]);
     const { opts, store } = options(ui, {
@@ -185,10 +182,15 @@ describe("Hauptmenü (HTML)", () => {
       rumble: (pad, m) => pulses.push([pad, m]),
     });
     await htmlMenu(opts);
-    const f = formAt(ui, 2);
-    expect(f.title).toBe("Vibration");
-    expect(f.fields).toHaveLength(2);
-    expect(menuAt(ui, 1).items.map((i) => i.id)).toContain("vibration");
+    const f = formAt(ui, 1);
+    expect(f.title).toBe("OPTIONEN");
+    expect(f.fields.map((x) => x.group)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      "Vibration Pad 1",
+      "Vibration Pad 1",
+    ]);
     expect(field(f, "vibration0")).toMatchObject({ kind: "choice", value: "on" });
     expect(field(f, "strength0")).toMatchObject({
       kind: "range",
@@ -207,17 +209,15 @@ describe("Hauptmenü (HTML)", () => {
     ]);
   });
 
-  test("Grundeinstellungen: drei Schalter, sofort gespeichert", async () => {
+  test("Optionen ohne Gamepad: drei Schalter auf der Seite selbst, sofort gespeichert", async () => {
     const ui = new ScriptUi([
       { id: "options" },
-      { id: "game" },
       submitForm("back", { forceKey: "on", arrange: "off" }),
-      { id: "back" },
       { id: "exit" },
     ]);
     const { opts, store } = options(ui);
     await htmlMenu(opts);
-    const f = formAt(ui, 2);
+    const f = formAt(ui, 1);
     expect(
       f.fields.map((x) => x.kind === "choice" && [x.label, x.options.map((o) => o.label)]),
     ).toEqual([
@@ -235,13 +235,7 @@ describe("Hauptmenü (HTML)", () => {
   test("Bonus erst nach einem Durchgang; Start als Einzellevel", async () => {
     const zero = new ScriptUi([{ id: "options" }, { id: "back" }, { id: "exit" }]);
     await htmlMenu(options(zero).opts);
-    expect(menuAt(zero, 1).items.map((i) => i.id)).toEqual([
-      "game",
-      "keys",
-      "audio",
-      "display",
-      "back",
-    ]);
+    expect(formAt(zero, 1).actions.map((i) => i.id)).toEqual(["keys", "audio", "display", "back"]);
     const ui = new ScriptUi([
       { id: "options" },
       { id: "bonus" },
