@@ -7,8 +7,9 @@ export const f32 = Math.fround;
 
 /** VB `CInt`/`CLng` (`__vbaFpI4`): halbe Werte zur geraden Zahl. */
 export function cint(v: number): number {
+  // `Math.round` rundet halbe Werte nach oben: nur dann ist `r - v` genau 0,5
   const r = Math.round(v);
-  return Math.abs(v % 1) === 0.5 && r % 2 !== 0 ? r - 1 : r;
+  return r - v === 0.5 && r % 2 !== 0 ? r - 1 : r;
 }
 
 /** VB `Int`: abrunden. */

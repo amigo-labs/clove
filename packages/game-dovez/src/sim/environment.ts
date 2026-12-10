@@ -311,14 +311,7 @@ export class Environment {
   /** Strich eines Sterns: 2 px hoch, nach rechts ausblendend (`balken`, normal). */
   private streak(s: Star): void {
     const x2 = s.x + 5 * s.speed + 2;
-    const on = { r: s.r, g: s.g, b: s.b, a: 1 };
-    const off = { r: s.r, g: s.g, b: s.b, a: 0 };
-    this.lists.bg.strip("balken", [
-      { x: s.x, y: s.y + 1, u: 0, v: 1, ...on },
-      { x: s.x, y: s.y - 1, u: 0, v: 0, ...on },
-      { x: x2, y: s.y + 1, u: 1, v: 1, ...off },
-      { x: x2, y: s.y - 1, u: 1, v: 0, ...off },
-    ]);
+    this.lists.bg.fade("balken", s.x, s.y - 1, x2, s.y + 1, s.r, s.g, s.b, 1, 0);
   }
 
   /** Flecken der Modi 4 und 5 auslegen (5 `Rnd` je Fleck) und je Tick bewegen. */

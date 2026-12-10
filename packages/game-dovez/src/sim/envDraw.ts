@@ -171,6 +171,29 @@ export class EnvList {
   }
 
   /**
+   * Rechteck (x1, y1)–(x2, y2), Bild aufrecht, mit Alpha-Verlauf von links
+   * (`a1`) nach rechts (`a2`): der Strich eines Sterns.
+   */
+  fade(
+    key: TexKey,
+    x1: number,
+    y1: number,
+    x2: number,
+    y2: number,
+    r: number,
+    g: number,
+    b: number,
+    a1: number,
+    a2: number,
+  ): void {
+    const q = this.quad(key, false);
+    setVtx(q[0], x1, y2, 0, 1, r, g, b, a1);
+    setVtx(q[1], x1, y1, 0, 0, r, g, b, a1);
+    setVtx(q[2], x2, y2, 1, 1, r, g, b, a2);
+    setVtx(q[3], x2, y1, 1, 0, r, g, b, a2);
+  }
+
+  /**
    * Vertizes direkt als v0 (L, T), v1 (R, T), v2 (L, B), v3 (R, B) gesetzt
    * (Regen, Gewitter): die Textur liegt quer, die Balken-Maske ist in der
    * Mitte der Breite hell.
