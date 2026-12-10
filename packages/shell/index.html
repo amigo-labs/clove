@@ -109,6 +109,32 @@
       .overlay .fullscreen:focus-visible {
         opacity: 1;
       }
+      /* Touch-Geräte: Tippflächen mindestens 44 CSS-Pixel */
+      @media (hover: none) and (pointer: coarse) {
+        .overlay .fullscreen {
+          min-width: 2.75rem;
+          min-height: 2.75rem;
+        }
+      }
+      /* Hochformat auf Touch-Geräten: Hinweis im freien Rand über dem Spielbild */
+      .rotate-hint {
+        display: none;
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: calc(var(--game-y) / 2);
+        margin: 0;
+        padding: 0 1rem;
+        transform: translateY(-50%);
+        text-align: center;
+        color: var(--text-dim);
+        font-size: 0.9rem;
+      }
+      @media (orientation: portrait) and (hover: none) and (pointer: coarse) {
+        .rotate-hint {
+          display: block;
+        }
+      }
       .touch-keys {
         position: absolute;
         inset: auto 0 0 0;
@@ -122,6 +148,12 @@
         display: grid;
         grid-template-areas: ". up ." "left . right" ". down .";
         gap: 0.25rem;
+      }
+      /* Hochformat: das Kreuz in einer Zeile, sonst läge es über dem HUD unter dem Spielbild */
+      @media (orientation: portrait) {
+        .touch-pad {
+          grid-template-areas: "left up down right";
+        }
       }
       .touch-actions {
         display: flex;
@@ -502,6 +534,21 @@
         font-weight: normal;
         color: var(--text);
       }
+      .controls-touch {
+        flex-basis: 100%;
+        margin: 0;
+        color: var(--text-soft);
+      }
+      /* schmale Fenster: kleiner setzen, Aktionen dürfen umbrechen — keine Spalte läuft hinaus */
+      @media (max-width: 40rem) {
+        .controls-sheet th,
+        .controls-sheet td {
+          padding-right: 0.5em;
+        }
+        .controls-sheet tbody th {
+          white-space: normal;
+        }
+      }
       .ui-table td:last-child {
         text-align: right;
       }
@@ -517,6 +564,7 @@
         visibility: hidden;
       }
       .stage[data-ui] .hud,
+      .stage[data-ui] .rotate-hint,
       .stage[data-ui] .touch-keys {
         display: none;
       }
@@ -683,6 +731,13 @@
         padding: 0.35rem 0.5rem;
         font-size: 0.85rem;
       }
+      @media (hover: none) and (pointer: coarse) {
+        .ui-item,
+        .ui-field {
+          min-height: 2.75rem;
+          align-items: center;
+        }
+      }
       .ui-item:hover,
       .ui-field:hover {
         border-color: var(--line-hover);
@@ -714,6 +769,11 @@
       }
       .ui-aside .controls-sheet {
         font-size: 0.85rem;
+      }
+      @media (max-width: 40rem) {
+        .ui-aside .controls-sheet {
+          font-size: 0.75rem;
+        }
       }
       .ui-item .ui-icon {
         flex: none;

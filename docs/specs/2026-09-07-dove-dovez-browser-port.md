@@ -500,6 +500,17 @@ Hash routing (`#/dove`, `#/dovez`, `#/settings`, `#/dovez/debug/assets`), no
 server rewrite needed. Both games are separate Vite chunks via dynamic
 `import()`; assets are never in the bundle.
 
+*(M9)* The launcher lists the debug views only in the development server or with
+`#/?debug`; their addresses always work. On devices whose first input is touch
+(`(hover: none) and (pointer: coarse)`) the shell shows the touch keys from the start
+(in portrait in one row, below the HUD), puts the touch controls in front of the key
+overview instead of the mouse column, makes menu entries at least 44 CSS pixels high
+and, in portrait, suggests landscape in the free margin above the picture.
+
+*(M9)* The service worker answers range requests (streamed music, soundtracks of the
+cutscenes) from the whole file: it fetches and caches the file and cuts the requested
+part out as a 206. A cache does not accept a 206, so passing the request on failed.
+
 **Lazy loading — the 270 MB problem.** The manifest groups into bundles:
 
 | Game | Bundle | Size |

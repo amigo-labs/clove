@@ -12,7 +12,7 @@
  *    vollständig aus dem Service-Worker-Cache.
  * Aufruf: `bun run smoke` (baut vorher mit Vite).
  */
-import type { Page } from "playwright-core";
+import type { Browser, Page } from "playwright-core";
 import sharp from "sharp";
 import { launchBrowser, spawnPreview, waitForPreview } from "./preview";
 
@@ -224,6 +224,74 @@ async function playDoveZMenu(page: Page, label: string): Promise<number> {
   return items;
 }
 
+/**
+ * Telefon im Hochformat (Touch ist die erste Eingabe): der Launcher erklärt die
+ * Touch-Steuerung, die Tastenübersicht läuft nicht aus der Karte, Einträge sind
+ * mindestens 44 CSS-Pixel hoch; im Level stehen die Touch-Tasten von Anfang an da,
+ * unter dem HUD, und der freie Rand rät zum Querformat. Mit `#/?debug` zeigt der
+ * Launcher die Debug-Ansichten.
+ */
+async function checkPhone(browser: Browser): Promise<void> {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 664 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  const page = await context.newPage();
+  watch(page, "telefon");
+  await page.goto(`${ORIGIN}/#/?debug`);
+  await page.waitForSelector(card("dove"));
+  const launcher = await page.evaluate(() => {
+    const aside = document.querySelector(".ui-aside");
+    const heights = [...document.querySelectorAll(".ui-item")].map(
+      (e) => e.getBoundingClientRect().height,
+    );
+    return {
+      touch: document.querySelector(".controls-touch")?.textContent ?? "",
+      overflow: aside ? aside.scrollWidth - aside.clientWidth : -1,
+      lowest: Math.min(...heights),
+      debug: document.querySelectorAll('.ui-item[data-id*="/debug/"]').length,
+    };
+  });
+  console.log(
+    `telefon: Touch-Hinweis ${launcher.touch ? "ja" : "nein"}, Übersicht ${launcher.overflow} px zu breit, Einträge ab ${launcher.lowest} px, ${launcher.debug} Debug-Einträge`,
+  );
+  if (!launcher.touch) failures.push("telefon: Launcher erklärt die Touch-Steuerung nicht");
+  if (launcher.overflow !== 0)
+    failures.push(`telefon: Tastenübersicht läuft ${launcher.overflow} px aus der Karte`);
+  if (launcher.lowest < 44) failures.push(`telefon: Eintrag nur ${launcher.lowest} px hoch`);
+  if (launcher.debug !== 2) failures.push(`telefon: ${launcher.debug} Debug-Einträge mit ?debug`);
+
+  await page.goto(`${ORIGIN}/#/dove?level=1&seed=1&invincible=1&from=600`);
+  await page.waitForFunction(() => /\d/.test(document.querySelector(".hud")?.textContent ?? ""), {
+    timeout: 60_000,
+  });
+  const level = await page.evaluate(() => {
+    const keys = [...document.querySelectorAll(".touch-key")]
+      .map((e) => e.getBoundingClientRect())
+      .filter((r) => r.width > 0);
+    const hint = document.querySelector(".rotate-hint");
+    return {
+      keys: keys.length,
+      keysTop: Math.min(...keys.map((r) => r.top)),
+      hudBottom: document.querySelector(".hud-bar")?.getBoundingClientRect().bottom ?? -1,
+      hint: hint ? getComputedStyle(hint).display !== "none" : false,
+      fullscreen:
+        document.querySelector(".overlay .fullscreen")?.getBoundingClientRect().height ?? 44,
+    };
+  });
+  console.log(
+    `telefon: ${level.keys} Touch-Tasten ab y ${level.keysTop}, HUD bis ${level.hudBottom}, Dreh-Hinweis ${level.hint ? "ja" : "nein"}`,
+  );
+  if (level.keys !== 6)
+    failures.push(`telefon: ${level.keys} statt 6 Touch-Tasten vor der ersten Berührung`);
+  if (level.keysTop < level.hudBottom) failures.push("telefon: Touch-Tasten liegen über dem HUD");
+  if (!level.hint) failures.push("telefon: Hinweis aufs Querformat fehlt");
+  if (level.fullscreen < 44)
+    failures.push(`telefon: Vollbild-Knopf nur ${level.fullscreen} px hoch`);
+  await context.close();
+}
+
 try {
   await waitForPreview(PORT);
   const browser = await launchBrowser();
@@ -382,12 +450,19 @@ try {
   }
   await levelView.close();
 
+  // Launcher auf dem Telefon (Touch, Hochformat) und die Debug-Ansichten nur mit `?debug`
+  await checkPhone(browser);
+
   // 2. Launcher und Einstellungen; dann Spieldaten offline installieren
   const context = await browser.newContext({ viewport: { width: 640, height: 480 } });
   const page = await context.newPage();
   watch(page, "shell");
   await page.goto(`${ORIGIN}/`);
   await page.waitForSelector(card("dove"));
+  const debugItems = await page.locator('.ui-item[data-id*="/debug/"]').count();
+  if (debugItems !== 0) failures.push(`launcher: ${debugItems} Debug-Einträge ohne ?debug`);
+  if ((await page.locator(".controls-touch").count()) !== 0)
+    failures.push("launcher: Touch-Hinweis auf einem Gerät mit Maus");
   for (const id of ["dove", "dovez"]) {
     const rows = await page.locator(".ui-aside .controls-sheet tbody tr").count();
     if (rows < 10) failures.push(`launcher: Tastenübersicht ${id} fehlt (${rows} Zeilen)`);
