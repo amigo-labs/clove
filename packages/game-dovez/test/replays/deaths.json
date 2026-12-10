@@ -1,0 +1,542 @@
+{
+ "epilog/1": {
+  "state": 2,
+  "ticks": 5700,
+  "lives": 3,
+  "score": [
+   0,
+   0
+  ],
+  "hash": 212230693
+ },
+ "epilog/2": {
+  "state": 2,
+  "ticks": 5700,
+  "lives": 6,
+  "score": [
+   0,
+   0
+  ],
+  "hash": 204840924
+ },
+ "level0-1_tutorial/1": {
+  "state": 1,
+  "ticks": 2746,
+  "lives": 3,
+  "score": [
+   9100,
+   0
+  ],
+  "hash": 1275399318
+ },
+ "level0-1_tutorial/2": {
+  "state": 1,
+  "ticks": 5927,
+  "lives": 0,
+  "score": [
+   12934,
+   12949
+  ],
+  "hash": 3588593627
+ },
+ "level1-1_skyfight/1": {
+  "state": 1,
+  "ticks": 1654,
+  "lives": 3,
+  "score": [
+   13900,
+   0
+  ],
+  "hash": 67927539
+ },
+ "level1-1_skyfight/2": {
+  "state": 2,
+  "ticks": 7624,
+  "lives": 3,
+  "score": [
+   47432,
+   15509
+  ],
+  "hash": 4050702498
+ },
+ "level1-2_zeppelin_boss/1": {
+  "state": 1,
+  "ticks": 599,
+  "lives": 3,
+  "score": [
+   0,
+   0
+  ],
+  "hash": 3090773026
+ },
+ "level1-2_zeppelin_boss/2": {
+  "state": 1,
+  "ticks": 421,
+  "lives": 6,
+  "score": [
+   0,
+   0
+  ],
+  "hash": 2910662367
+ },
+ "level2-1_spacestation_i/1": {
+  "state": 1,
+  "ticks": 1041,
+  "lives": 3,
+  "score": [
+   5500,
+   0
+  ],
+  "hash": 1022679124
+ },
+ "level2-1_spacestation_i/2": {
+  "state": 1,
+  "ticks": 1967,
+  "lives": 0,
+  "score": [
+   6550,
+   3230
+  ],
+  "hash": 3407085626
+ },
+ "level2-2_spacestation_ii/1": {
+  "state": 1,
+  "ticks": 1508,
+  "lives": 3,
+  "score": [
+   15800,
+   0
+  ],
+  "hash": 3817337025
+ },
+ "level2-2_spacestation_ii/2": {
+  "state": 1,
+  "ticks": 2376,
+  "lives": 0,
+  "score": [
+   11833,
+   6200
+  ],
+  "hash": 161748621
+ },
+ "level2-3_station_defender/1": {
+  "state": 1,
+  "ticks": 603,
+  "lives": 3,
+  "score": [
+   0,
+   0
+  ],
+  "hash": 3826051061
+ },
+ "level2-3_station_defender/2": {
+  "state": 1,
+  "ticks": 414,
+  "lives": 6,
+  "score": [
+   0,
+   0
+  ],
+  "hash": 869842852
+ },
+ "level3-1_industry_harbor/1": {
+  "state": 1,
+  "ticks": 793,
+  "lives": 3,
+  "score": [
+   5500,
+   0
+  ],
+  "hash": 2023840625
+ },
+ "level3-1_industry_harbor/2": {
+  "state": 1,
+  "ticks": 3219,
+  "lives": 0,
+  "score": [
+   20267,
+   8367
+  ],
+  "hash": 387943681
+ },
+ "level3-2_industry_harbor_ii/1": {
+  "state": 1,
+  "ticks": 637,
+  "lives": 3,
+  "score": [
+   5850,
+   0
+  ],
+  "hash": 109591523
+ },
+ "level3-2_industry_harbor_ii/2": {
+  "state": 1,
+  "ticks": 2483,
+  "lives": 0,
+  "score": [
+   14550,
+   6517
+  ],
+  "hash": 2947455267
+ },
+ "level3-3_saw_machine/1": {
+  "state": 1,
+  "ticks": 476,
+  "lives": 3,
+  "score": [
+   0,
+   0
+  ],
+  "hash": 955755291
+ },
+ "level3-3_saw_machine/2": {
+  "state": 1,
+  "ticks": 448,
+  "lives": 6,
+  "score": [
+   8000,
+   667
+  ],
+  "hash": 3957563749
+ },
+ "level4-1_midtown_madness/1": {
+  "state": 1,
+  "ticks": 510,
+  "lives": 3,
+  "score": [
+   2800,
+   0
+  ],
+  "hash": 889280205
+ },
+ "level4-1_midtown_madness/2": {
+  "state": 1,
+  "ticks": 1284,
+  "lives": 0,
+  "score": [
+   5400,
+   2800
+  ],
+  "hash": 4244481813
+ },
+ "level4-2_midtown_madness_ii/1": {
+  "state": 1,
+  "ticks": 501,
+  "lives": 3,
+  "score": [
+   6000,
+   0
+  ],
+  "hash": 2177465903
+ },
+ "level4-2_midtown_madness_ii/2": {
+  "state": 1,
+  "ticks": 1351,
+  "lives": 0,
+  "score": [
+   9500,
+   2100
+  ],
+  "hash": 3653571399
+ },
+ "level4-3_cityboss/1": {
+  "state": 1,
+  "ticks": 880,
+  "lives": 3,
+  "score": [
+   0,
+   0
+  ],
+  "hash": 122003492
+ },
+ "level4-3_cityboss/2": {
+  "state": 1,
+  "ticks": 880,
+  "lives": 6,
+  "score": [
+   0,
+   667
+  ],
+  "hash": 3969980782
+ },
+ "level5-1_atlantis/1": {
+  "state": 1,
+  "ticks": 1066,
+  "lives": 3,
+  "score": [
+   9400,
+   0
+  ],
+  "hash": 581354553
+ },
+ "level5-1_atlantis/2": {
+  "state": 1,
+  "ticks": 1945,
+  "lives": 0,
+  "score": [
+   6950,
+   2467
+  ],
+  "hash": 2305964908
+ },
+ "level5-2_canalisation/1": {
+  "state": 1,
+  "ticks": 906,
+  "lives": 3,
+  "score": [
+   2300,
+   0
+  ],
+  "hash": 2383000276
+ },
+ "level5-2_canalisation/2": {
+  "state": 1,
+  "ticks": 1867,
+  "lives": 0,
+  "score": [
+   7600,
+   5517
+  ],
+  "hash": 2449591721
+ },
+ "level5-3_rumbler/1": {
+  "state": 1,
+  "ticks": 1013,
+  "lives": 3,
+  "score": [
+   700,
+   0
+  ],
+  "hash": 1231980284
+ },
+ "level5-3_rumbler/2": {
+  "state": 1,
+  "ticks": 1143,
+  "lives": 6,
+  "score": [
+   0,
+   1367
+  ],
+  "hash": 3285901687
+ },
+ "level6-1_ice_palace/1": {
+  "state": 1,
+  "ticks": 402,
+  "lives": 3,
+  "score": [
+   2300,
+   0
+  ],
+  "hash": 2145578497
+ },
+ "level6-1_ice_palace/2": {
+  "state": 1,
+  "ticks": 1033,
+  "lives": 0,
+  "score": [
+   1300,
+   2300
+  ],
+  "hash": 3381080500
+ },
+ "level6-2_caves/1": {
+  "state": 1,
+  "ticks": 378,
+  "lives": 3,
+  "score": [
+   3200,
+   0
+  ],
+  "hash": 334421418
+ },
+ "level6-2_caves/2": {
+  "state": 1,
+  "ticks": 1066,
+  "lives": 0,
+  "score": [
+   5700,
+   0
+  ],
+  "hash": 1218496053
+ },
+ "level6-3_keeper/1": {
+  "state": 1,
+  "ticks": 720,
+  "lives": 3,
+  "score": [
+   6000,
+   0
+  ],
+  "hash": 693405090
+ },
+ "level6-3_keeper/2": {
+  "state": 1,
+  "ticks": 647,
+  "lives": 6,
+  "score": [
+   4200,
+   3762
+  ],
+  "hash": 2768902553
+ },
+ "level7-1_alienation/1": {
+  "state": 1,
+  "ticks": 875,
+  "lives": 3,
+  "score": [
+   6600,
+   0
+  ],
+  "hash": 1690179023
+ },
+ "level7-1_alienation/2": {
+  "state": 1,
+  "ticks": 1597,
+  "lives": 0,
+  "score": [
+   8267,
+   13465
+  ],
+  "hash": 2987576544
+ },
+ "level7-2_alienation_ii/1": {
+  "state": 1,
+  "ticks": 289,
+  "lives": 3,
+  "score": [
+   0,
+   0
+  ],
+  "hash": 3225702953
+ },
+ "level7-2_alienation_ii/2": {
+  "state": 1,
+  "ticks": 919,
+  "lives": 0,
+  "score": [
+   4000,
+   4000
+  ],
+  "hash": 1590980379
+ },
+ "level7-3_final_endboss/1": {
+  "state": 1,
+  "ticks": 457,
+  "lives": 3,
+  "score": [
+   0,
+   0
+  ],
+  "hash": 3963279425
+ },
+ "level7-3_final_endboss/2": {
+  "state": 1,
+  "ticks": 201,
+  "lives": 6,
+  "score": [
+   0,
+   0
+  ],
+  "hash": 709192467
+ },
+ "level7-4_finalboss/1": {
+  "state": 1,
+  "ticks": 1086,
+  "lives": 3,
+  "score": [
+   0,
+   0
+  ],
+  "hash": 442899827
+ },
+ "level7-4_finalboss/2": {
+  "state": 2,
+  "ticks": 1510,
+  "lives": 5,
+  "score": [
+   0,
+   0
+  ],
+  "hash": 182966678
+ },
+ "level7-5_escape/1": {
+  "state": 1,
+  "ticks": 372,
+  "lives": 3,
+  "score": [
+   0,
+   0
+  ],
+  "hash": 3534643562
+ },
+ "level7-5_escape/2": {
+  "state": 2,
+  "ticks": 1100,
+  "lives": 3,
+  "score": [
+   0,
+   0
+  ],
+  "hash": 1508528449
+ },
+ "level8-1_jungle/1": {
+  "state": 1,
+  "ticks": 1548,
+  "lives": 3,
+  "score": [
+   13500,
+   0
+  ],
+  "hash": 3568358773
+ },
+ "level8-1_jungle/2": {
+  "state": 1,
+  "ticks": 2935,
+  "lives": 0,
+  "score": [
+   16534,
+   6200
+  ],
+  "hash": 305887670
+ },
+ "level_bleistift/1": {
+  "state": 1,
+  "ticks": 406,
+  "lives": 3,
+  "score": [
+   4900,
+   0
+  ],
+  "hash": 668483010
+ },
+ "level_bleistift/2": {
+  "state": 1,
+  "ticks": 2630,
+  "lives": 0,
+  "score": [
+   10406,
+   9267
+  ],
+  "hash": 3802505397
+ },
+ "spacestation_bonus/1": {
+  "state": 1,
+  "ticks": 491,
+  "lives": 3,
+  "score": [
+   4400,
+   0
+  ],
+  "hash": 47888043
+ },
+ "spacestation_bonus/2": {
+  "state": 1,
+  "ticks": 1951,
+  "lives": 0,
+  "score": [
+   3601,
+   2767
+  ],
+  "hash": 2846478752
+ }
+}
