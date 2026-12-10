@@ -201,13 +201,18 @@ export class AnimPool {
 
   /** `SpielMoveAnimation(Ebene)` ohne Zeichnen. */
   move(layer: number, level: DovezLevel, layers: readonly LayerState[]): void {
-    for (const inst of this.items) {
+    const items = this.items;
+    for (let n = 0; n < items.length; n++) {
+      const inst = items[n]!;
       if (!inst.active || inst.layer !== layer) continue;
       const a = this.anims[inst.anim]!;
       if (a.source.scrollWithLayer !== 0) {
         inst.originX = f32(inst.originX - (layers[layer]?.speed ?? 0));
       }
-      a.tracks.forEach((track, i) => stepTrack(track, inst.states[i]!, inst.time, level));
+      const tracks = a.tracks;
+      for (let i = 0; i < tracks.length; i++) {
+        stepTrack(tracks[i]!, inst.states[i]!, inst.time, level);
+      }
       inst.time++;
       if (inst.time > a.source.duration) {
         if (a.source.loop !== 0) {

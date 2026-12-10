@@ -73,8 +73,14 @@ export class DrawList {
   readonly quads: Quad[] = [];
   readonly segments: Segment[] = [];
 
+  /** Abgelegte Rechtecke früherer Ticks; `quad` füllt sie neu, statt je Rechteck ein Objekt anzulegen. */
+  private readonly spare: Quad[] = [];
+
+  /** Leert die Liste. Die Rechtecke gelten nur bis hierher: danach werden ihre Objekte wiederverwendet. */
   clear(): void {
-    this.quads.length = 0;
+    const quads = this.quads;
+    for (let i = 0; i < quads.length; i++) this.spare.push(quads[i]!);
+    quads.length = 0;
     this.segments.length = 0;
   }
 
@@ -93,7 +99,25 @@ export class DrawList {
     surface?: Surface,
     src?: readonly [number, number, number, number],
   ): void {
-    this.quads.push({ key, surface, src, x1, y1, x2, y2, r, g, b, a, rot, additive });
+    const q = this.spare.pop();
+    if (!q) {
+      this.quads.push({ key, surface, src, x1, y1, x2, y2, r, g, b, a, rot, additive });
+      return;
+    }
+    q.key = key;
+    q.surface = surface;
+    q.src = src;
+    q.x1 = x1;
+    q.y1 = y1;
+    q.x2 = x2;
+    q.y2 = y2;
+    q.r = r;
+    q.g = g;
+    q.b = b;
+    q.a = a;
+    q.rot = rot;
+    q.additive = additive;
+    this.quads.push(q);
   }
 
   line(

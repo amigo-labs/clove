@@ -250,7 +250,8 @@ export class EnemyFire {
 
   /** `SpielMoveGegnerS` (`0x4AAFE0`): Bewegung, Culling, Landschaft, Spielertreffer, Druckwellen. */
   stepShots(world: ShotWorld): void {
-    const host: RouteHost = { ...world, effect: () => {} };
+    // erst beim ersten Schuss mit Route gebaut: die meisten Ticks brauchen ihn nicht
+    let host: RouteHost | undefined;
     for (const shot of this.shots) {
       if (!shot.active) continue;
       const a = shot.actor;
@@ -268,6 +269,7 @@ export class EnemyFire {
         a.y = f32(a.y + shot.vy);
       } else {
         const r = this.level.routes[shot.route];
+        host ??= { ...world, effect: () => {} };
         ended = !r || stepRoute(r, a, host);
         if (ended && salvo?.onRouteEnd === 1) {
           this.addEmitter(
