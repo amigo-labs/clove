@@ -74,13 +74,42 @@ async function networkFirst(req: Request, cacheName: string, fallback?: string):
   }
 }
 
+/**
+ * Der Ausschnitt `range` (`bytes=a-` oder `bytes=a-b`) einer ganzen Antwort als 206.
+ * Audio-Elemente fragen gestreamte Dateien so an; ohne lesbaren Bereich die ganze Antwort.
+ */
+async function slice(full: Response, range: string | null): Promise<Response> {
+  const m = /^bytes=(\d+)-(\d*)$/.exec(range ?? "");
+  if (!m) return full;
+  const body = await full.arrayBuffer();
+  const start = Number(m[1]);
+  const end = m[2] ? Math.min(Number(m[2]), body.byteLength - 1) : body.byteLength - 1;
+  if (start > end) {
+    return new Response(null, {
+      status: 416,
+      headers: { "Content-Range": `bytes */${body.byteLength}` },
+    });
+  }
+  const headers = new Headers(full.headers);
+  headers.set("Content-Range", `bytes ${start}-${end}/${body.byteLength}`);
+  headers.set("Content-Length", String(end - start + 1));
+  headers.set("Accept-Ranges", "bytes");
+  return new Response(body.slice(start, end + 1), { status: 206, headers });
+}
+
+/**
+ * Cache zuerst. Eine Range-Anfrage (Musik, Tonspuren) holt die ganze Datei: nur sie lässt
+ * sich ablegen (ein 206 nimmt der Cache nicht an), der Ausschnitt entsteht hier.
+ */
 async function cacheFirst(req: Request, cacheName: string): Promise<Response> {
   const cache = await caches.open(cacheName);
+  const range = req.headers.get("range");
   const hit = await cache.match(req, MATCH);
-  if (hit) return hit;
-  const res = await fetch(req);
-  if (res.ok) await cache.put(req, res.clone());
-  return res;
+  if (hit) return slice(hit, range);
+  const res = await fetch(range === null ? req : req.url);
+  if (res.status !== 200) return res;
+  await cache.put(req.url, res.clone());
+  return slice(res, range);
 }
 
 sw.addEventListener("fetch", (e) => {

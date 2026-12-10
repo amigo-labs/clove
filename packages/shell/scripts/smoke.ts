@@ -42,7 +42,8 @@ const item = (id: string) => `.ui-screen[data-kind=menu] .ui-item[data-id="${id}
 /** Fehler der Seite sammeln; `requestfailed` nur, solange das Netz da sein soll. */
 /**
  * Gestreamte Medien (Musik, Tonspuren): Chromium bricht eigene Anfragen ab und
- * wechselt auf Range-Anfragen; das ist kein Fehler. HTTP-Fehler zählen weiter.
+ * wechselt auf Range-Anfragen; das ist kein Fehler. Jeder andere Fehlschlag zählt:
+ * eine Tonspur, die der Service Worker nicht ausliefert, bleibt stumm.
  */
 function media(url: string): boolean {
   return url.endsWith(".ogg");
@@ -55,7 +56,9 @@ function watch(page: Page, label: string): void {
       failures.push(`${label} console: ${m.text()} (${m.location().url})`);
   });
   page.on("requestfailed", (r) => {
-    if (!media(r.url())) failures.push(`${label} request: ${r.url()}`);
+    const aborted = r.failure()?.errorText === "net::ERR_ABORTED";
+    if (!(media(r.url()) && aborted))
+      failures.push(`${label} request: ${r.url()} (${r.failure()?.errorText})`);
   });
   page.on("response", (r) => {
     if (r.status() >= 400) failures.push(`${label} HTTP ${r.status()}: ${r.url()}`);
