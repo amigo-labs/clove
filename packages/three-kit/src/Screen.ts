@@ -99,21 +99,34 @@ uniform sampler2D uTexture;
 void main() { finalColor = texture(uTexture, vUV); }
 `;
 
+/** Der Browser gibt keinen WebGL2-Kontext; three.js kann nicht zeichnen. */
+export class WebGL2Unavailable extends Error {
+  constructor() {
+    super("WebGL 2 ist nicht verfügbar");
+    this.name = "WebGL2Unavailable";
+  }
+}
+
 /**
- * Erzeugt den Renderer auf `options.canvas`. Wirft, wenn der Browser keinen
- * WebGL2-Kontext gibt (three.js braucht WebGL2).
+ * Erzeugt den Renderer auf `options.canvas`. Wirft `WebGL2Unavailable`, wenn der
+ * Browser keinen WebGL2-Kontext gibt (three.js braucht WebGL2) — ohne dass three.js
+ * selbst einen Fehler protokolliert: der Kontext wird hier angelegt und übergeben.
  */
 export function createScreen(options: ScreenOptions): Screen {
   const canvas = options.canvas;
-  const renderer = new WebGLRenderer({
-    canvas,
+  const attributes = {
     antialias: false,
     alpha: false,
     depth: false,
     stencil: false,
+    premultipliedAlpha: true,
     // Laptops mit zwei GPUs: die schnelle nehmen
     powerPreference: "high-performance",
-  });
+  } as const;
+  // getContext ist überladen: mit "webgl2" ein WebGL2-Kontext oder null
+  const context = canvas.getContext("webgl2", attributes) as WebGL2RenderingContext | null;
+  if (!context) throw new WebGL2Unavailable();
+  const renderer = new WebGLRenderer({ canvas, context, ...attributes });
   // Zeichenreihenfolge = Reihenfolge der Draw Calls (kein Sortieren nach Material)
   renderer.sortObjects = false;
   renderer.outputColorSpace = LinearSRGBColorSpace;
