@@ -69,8 +69,8 @@ renderers live in the repository until `remove-pixi`.
 - A fallback renderer for browsers without WebGL2, and a restore after a lost WebGL
   context — because the owner chose to require WebGL2 with a note (AC-11), and the PixiJS
   renderer has no restore either.
-- Raising any size budget — because the owner chose to load three.js lazily within the
-  present limits; if that is impossible it is a stopping point, not a change of this spec.
+- Raising the per-file size limit — because three.js fits into two chunks under 120 KB
+  gzip each; only the total is raised, temporarily (AC-04, Decisions).
 - The HTML screens and the HTML HUD — because the shell draws them, not the renderer.
 - Picture equality on real GPUs — because only the pinned Chromium with SwiftShader gives
   reproducible pictures; real devices are `device-draw-time`.
@@ -88,9 +88,9 @@ renderers live in the repository until `remove-pixi`.
       channel; pictures of different sizes count as a failure.
 - [ ] AC-03 (always): DOVE's golden replays and the hashes in
       `packages/game-dove/test/replays/*.json` are unchanged.
-- [ ] AC-04 (always): The built site passes `bun run budget` (every JS file under
-      120 KB gzip, all JS under 450 KB gzip, `index.html` under 20 KB) with the limits
-      unchanged.
+- [ ] AC-04 (always): The built site passes `bun run budget` with every JS file under
+      120 KB gzip, all JS under 500 KB gzip (the total raised from 450 KB while PixiJS and
+      three.js ship side by side) and `index.html` under 20 KB.
 - [ ] AC-05 (event): When the launcher is opened in a browser profile without a service
       worker and shows its start page, then none of the JS files the page has fetched up
       to that point contains the text `THREE.WebGLRenderer` (a message string of
@@ -154,7 +154,7 @@ renderers live in the repository until `remove-pixi`.
 
 | Assumption | Reason | Risk |
 | ---------- | ------ | ---- |
-| three.js, tree-shaken to what DOVE uses, fits into one chunk under 120 KB gzip, and all JS — PixiJS for DoveZ and three.js for DOVE together, until `remove-pixi` — stays under 450 KB gzip | Estimate, not measured: DOVE needs the WebGL renderer, an orthographic camera, instanced quads and one shader material, not loaders, controls or lights; DOVE's own Pixi code leaves the bundle | If either limit is exceeded, stop and ask the owner (stopping point „raising a size budget"); measuring both is the first build step |
+| three.js fits into chunks under 120 KB gzip each | Measured 2026-12-14 with Vite: the renderer part of three.js 0.187 is 88 KB gzip, its core 50 KB, when split along the package's own two files | If a later three.js version grows past it, the per-file limit is a new stopping point |
 | A 5 % margin on the mean draw calls (AC-09) absorbs run-to-run differences | The calls per frame do not depend on the GPU, but `perf:render` averages over a timed window, so a run covers slightly different parts of the scene; base and new run on the same machine | Too tight: AC-09 flips on noise and goes back to the owner; too loose: a real regression of under 5 % passes |
 | Draw calls can match PixiJS's batching | DOVE draws up to 1024 particles and 512 shots; PixiJS batches several textures per call, three.js needs instancing or an atlas per layer to match it — not measured | If not, the measured gap goes to the owner before AC-09 is changed |
 | The `smooth` scale mode needs no scene of its own | It is CSS scaling of the canvas `fit` draws, the renderer is not involved | Low |
@@ -189,7 +189,10 @@ Base commit: —
 - 2026-12-14: Picture equality means at most 0.5 % of pixels differing by more than 8/255
   per channel (owner), because two renderers cannot be expected to round and blend
   bit-identically, while a moved or missing sprite exceeds that at once.
-- 2026-12-14: three.js is loaded lazily inside the present budget (owner).
+- 2026-12-14: three.js is loaded lazily (owner). Measured: 139 KB gzip in two chunks;
+  with PixiJS still shipping for DoveZ the total would be about 480 KB, over the 450 KB
+  limit. The owner raised the total to 500 KB until `remove-pixi`, which lowers it back
+  to 450 KB; the per-file limit stays (spec revised, AC-04 reworded while still open).
 - 2026-12-14: Without WebGL2, DOVE shows a note instead of starting (owner): current
   three.js needs WebGL2, and the browsers without it are a very small share. The note is a
   DOVE text (de/en) shown through the existing `UiScreen` note, so the `GameHost`

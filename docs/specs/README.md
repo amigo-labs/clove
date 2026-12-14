@@ -42,7 +42,7 @@ both games become 2.5D. Order is fixed; only the first spec is written yet.
 | 2 | `dove-25d-view` *(not written)* | L | DOVE in 2.5D: depth layers, parallax, light, shadow, extruded sprites, following camera, „Graphics" quality setting, flat camera as debug URL option | 1 | `GameHost` contract change (quality setting); what `xbr`/`original` resolution mean in 2.5D |
 | 3 | `dovez-threejs-renderer` *(not written)* | L | DoveZ draws with three.js in a flat view, same net as 1 (compositor, strip meshes, blur/lens targets, mosaic) | 1 | — |
 | 4 | `dovez-25d-view` *(not written)* | L | DoveZ in 2.5D, reusing what 2 builds; its 5 parallax layers get real depth | 2, 3 | — |
-| 5 | `remove-pixi` *(not written)* | S | PixiJS and `@clove/pixi-kit` leave the repository; `frames`, `perf:render`, `dispose-resource-check` count three.js resources | 3 | — |
+| 5 | `remove-pixi` *(not written)* | S | PixiJS and `@clove/pixi-kit` leave the repository; the total JS limit goes back from 500 KB to 450 KB; `dispose-resource-check` counts three.js resources | 3 | — |
 
 Consequences for the M9 specs above: `render-checks-in-ci` gates hashes and draw counts
 that this migration rewrites on purpose (each step rewrites them in its own commit);

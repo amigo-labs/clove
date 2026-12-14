@@ -501,8 +501,10 @@ is built from the original sprites at runtime, `assets/**` is unchanged.
 - **Quality:** a setting „Graphics: Auto | Low | High"; Auto picks Low when the shell
   detects software rendering. Low draws layers and parallax only, without shadows and
   extrusion.
-- **Bundle:** three.js is loaded with a dynamic `import()` when a game boots, inside the
-  existing size budget; if it does not fit, the budget question goes back to the owner.
+- **Bundle:** three.js is loaded with a dynamic `import()` when a game boots, in two
+  chunks under 120 KB gzip each (about 139 KB together). While PixiJS still ships for
+  DoveZ, the total JS limit is 500 KB instead of 450 KB (owner, 2026-12-14);
+  `remove-pixi` lowers it back to 450 KB.
 - **WebGL2 required:** current three.js needs WebGL2. Without it a game shows a note
   (its own text, through the `UiScreen` note) instead of starting; there is no fallback
   renderer.
