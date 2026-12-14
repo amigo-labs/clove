@@ -166,19 +166,19 @@ renderers live in the repository until `remove-pixi`.
 
 ## Evidence
 
-Base commit: —
+Base commit: `9cc5130`
 
 | AC    | Test | Status | Commit |
 | ----- | ---- | ------ | ------ |
-| AC-01 |      | open   |        |
-| AC-02 |      | open   |        |
-| AC-03 |      | open   |        |
-| AC-04 |      | open   |        |
+| AC-01 | `tests/architecture.test.ts` „DOVE ohne Pixi“ (red at the base commit, green after) | built  |        |
+| AC-02 | `packages/shell/scripts/frames-compare.ts` (logic: `packages/shell/test/framesCompare.test.ts`): `bun run frames --only=dove- --save=<new>` vs. the same at the base commit → all 9 scenes 0.000 % differing pixels; 6 of 9 byte-identical, the 3 `xbr` scenes within the tolerance | built  |        |
+| AC-03 | `bun test packages/game-dove` (golden replays in `replay.test.ts`), 483 pass; no file under `test/replays/` changed | built  |        |
+| AC-04 | `bun run build && bun run budget`: 478.2 KB gzip in 30 files, largest 91.8 KB (`three` 83.4 KB, `three-core` 46.1 KB) | built  |        |
 | AC-05 |      | open   |        |
 | AC-06 |      | open   |        |
 | AC-07 |      | open   |        |
 | AC-08 |      | open   |        |
-| AC-09 |      | open   |        |
+| AC-09 | `bun run perf:render --only=dove-` with default, `--resolution=xbr` and `--resolution=hd`, base commit vs. now on the same machine: mean draws per frame at most 103.4 % (xbr dove-6, frames without a tick), per drawn frame identical (2 / 2 / 1) | built  |        |
 | AC-10 |      | open   |        |
 | AC-11 |      | open   |        |
 
@@ -200,6 +200,20 @@ Base commit: —
 - 2026-12-14: Freed GPU resources are proven by the lost context of the old canvas
   (AC-08), because that is observable from the page and frees everything at once, while a
   renderer's own counters are internal; a general counter is `dispose-resource-check`.
+- 2026-12-14 (build): `@clove/three-kit` gets its own copies of the renderer-independent
+  helpers of `@clove/pixi-kit` (`scale`, `RectCache`, `probe`, `WindowFocus`), so DoveZ
+  stays untouched; the copies in `pixi-kit` go with `remove-pixi`.
+- 2026-12-14 (build): The sprite batch draws up to 16 textures per draw call, as PixiJS
+  does, because AC-09 compares draw calls and DOVE uses up to nine textures per frame. It
+  draws both faces: the y-down camera reverses the winding order.
+- 2026-12-14 (build): The build splits three.js along its own two files and gives PixiJS
+  a chunk of its own; without the PixiJS group, PixiJS (now used by DoveZ only) moved into
+  DoveZ's chunk and pushed it over 120 KB.
+- 2026-12-14 (build): `frames.json` no longer matched at the base commit for any scene
+  (its hashes predate the update of `playwright-core` to 1.65.2). The DOVE hashes are
+  rewritten with the pinned Chromium 1255 as part of this spec; the DoveZ ones are left
+  for whoever next changes DoveZ's picture.
+- 2026-12-14 (build): AC-07 is proven with the browser checks of block B.
 - 2026-12-14: AC-01 is phrased as an import and dependency ban because that is the
   observable form of „DOVE no longer depends on PixiJS", which `remove-pixi` relies on.
 - 2026-12-14: Draw calls (AC-09) rather than frame time are the performance bar, because
