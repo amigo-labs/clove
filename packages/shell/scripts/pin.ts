@@ -199,6 +199,20 @@ function report(dir: string, pin: Pin): void {
     console.log(`  Vergleich mit ${pin.comparison.parentId}: ${JSON.stringify(pin.comparison)}`);
 }
 
+/**
+ * Das Pin-Bild (aus dem Canvas selbst gelesen, nicht per Screenshot) hat mehr als eine
+ * Farbe — ein WebGL-Canvas ohne erhaltenen Zeichenpuffer läse sich leer.
+ */
+async function pinPictureColourful(pin: Pin): Promise<boolean> {
+  const { data, info } = await sharp(join(PIN_DIR, pin.id, "view.png"))
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  for (let i = info.channels; i < data.length; i += info.channels) {
+    for (let k = 0; k < 3; k++) if (data[i + k] !== data[k]) return true;
+  }
+  return false;
+}
+
 async function run(shot: Shot, parent?: Pin): Promise<Pin> {
   const browser = await launchBrowser();
   try {
@@ -340,6 +354,7 @@ try {
       if (c?.pixelsDiffering !== 0)
         failures.push(`${shot.url}: Bild weicht ab (${c?.pixelsDiffering})`);
       if (first.nearby.length === 0) failures.push(`${shot.url}: keine Objekte in der Nähe`);
+      if (!(await pinPictureColourful(first))) failures.push(`${shot.url}: Pin-Bild ist leer`);
     }
     failures.push(...(await humanPath()));
     if (failures.length > 0) {

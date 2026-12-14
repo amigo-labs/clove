@@ -173,14 +173,14 @@ Base commit: `9cc5130`
 | AC-01 | `tests/architecture.test.ts` „DOVE ohne Pixi“ (red at the base commit, green after) | built  |        |
 | AC-02 | `packages/shell/scripts/frames-compare.ts` (logic: `packages/shell/test/framesCompare.test.ts`): `bun run frames --only=dove- --save=<new>` vs. the same at the base commit → all 9 scenes 0.000 % differing pixels; 6 of 9 byte-identical, the 3 `xbr` scenes within the tolerance | built  |        |
 | AC-03 | `bun test packages/game-dove` (golden replays in `replay.test.ts`), 483 pass; no file under `test/replays/` changed | built  |        |
-| AC-04 | `bun run build && bun run budget`: 478.2 KB gzip in 30 files, largest 91.8 KB (`three` 83.4 KB, `three-core` 46.1 KB) | built  |        |
-| AC-05 |      | open   |        |
-| AC-06 |      | open   |        |
-| AC-07 |      | open   |        |
-| AC-08 |      | open   |        |
+| AC-04 | `bun run build && bun run budget`: 483.2 KB gzip in 31 files, largest 117.2 KB (DoveZ's game; `three` 83.4 KB, `three-core` 46.1 KB) | built  |        |
+| AC-05 | `packages/shell/scripts/smoke.ts` „launcher: … davon mit three.js“ (fresh context, JS responses up to the start page searched for `THREE.WebGLRenderer`) | built  |        |
+| AC-06 | `packages/shell/scripts/smoke.ts` `playDove(page, "offline")` with `levelShown` after the offline installation and the server stopped | built  |        |
+| AC-07 | `packages/shell/scripts/pin.ts` selftest `pinPictureColourful` (the pin's `view.png`, read back from the canvas in pin mode) | built  |        |
+| AC-08 | `packages/shell/scripts/smoke.ts` `checkDoveLeaveAndReturn` (old canvas reports `isContextLost()`, five rounds back into the level) | built  |        |
 | AC-09 | `bun run perf:render --only=dove-` with default, `--resolution=xbr` and `--resolution=hd`, base commit vs. now on the same machine: mean draws per frame at most 103.4 % (xbr dove-6, frames without a tick), per drawn frame identical (2 / 2 / 1) | built  |        |
-| AC-10 |      | open   |        |
-| AC-11 |      | open   |        |
+| AC-10 | `packages/shell/scripts/smoke.ts` section 2: the software-rendering note on Settings → Display, then the same page opens a DOVE level (`levelShown`) | built  |        |
+| AC-11 | `packages/game-dove/test/menus.test.ts` „Hinweis ohne WebGL2 …“ (red before the notice existed) and `packages/shell/scripts/smoke.ts` `checkDoveWithoutWebgl2` (WebGL2 hidden by an init script; notice, Enter, launcher) | built  |        |
 
 ## Decisions
 
@@ -214,6 +214,16 @@ Base commit: `9cc5130`
   rewritten with the pinned Chromium 1255 as part of this spec; the DoveZ ones are left
   for whoever next changes DoveZ's picture.
 - 2026-12-14 (build): AC-07 is proven with the browser checks of block B.
+- 2026-12-14 (build): Forcing PixiJS or DoveZ's code into named chunks broke the module
+  order of PixiJS at runtime (DoveZ failed to start). Instead DoveZ now loads its debug
+  views (as AGENTS.md asks for debug tools) and its game with a dynamic `import()`; its
+  largest chunk is 117 KB gzip. The margin is small until `remove-pixi`.
+- 2026-12-14 (build): `createScreen` creates the WebGL2 context itself and passes it to
+  three.js, so a missing WebGL2 is a typed error (`WebGL2Unavailable`) and not a console
+  error from three.js; the notice is a DOVE text in both languages.
+- 2026-12-14 (build): The browser checks of block B were written after the code; their
+  evidence is the green smoke run, not a red one (the base commit has no three.js to fail
+  against).
 - 2026-12-14: AC-01 is phrased as an import and dependency ban because that is the
   observable form of „DOVE no longer depends on PixiJS", which `remove-pixi` relies on.
 - 2026-12-14: Draw calls (AC-09) rather than frame time are the performance bar, because

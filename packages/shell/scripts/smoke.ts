@@ -9,10 +9,13 @@
  * 2. Launcher (Pfeiltasten, Tastenübersicht der gewählten Karte) und
  *    Einstellungen (Sprachwechsel, Tastenbelegung) funktionieren,
  * 3. nach „Spieldaten installieren“ startet DOVE bei beendetem Server
- *    vollständig aus dem Service-Worker-Cache.
+ *    vollständig aus dem Service-Worker-Cache,
+ * 4. DOVE auf three.js (`docs/specs/dove-threejs-renderer.md`): der Launcher lädt
+ *    three.js nicht mit, DOVE gibt beim Verlassen seinen WebGL-Kontext frei und startet
+ *    danach wieder, ohne WebGL2 erscheint ein Hinweis statt des Spiels.
  * Aufruf: `bun run smoke` (baut vorher mit Vite).
  */
-import type { Browser, Page } from "playwright-core";
+import type { Browser, Page, Response } from "playwright-core";
 import sharp from "sharp";
 import { launchBrowser, spawnPreview, waitForPreview } from "./preview";
 
@@ -32,6 +35,38 @@ async function litShare(png: Buffer, x: number, y: number, w: number, h: number)
   }
   return lit / (w * h);
 }
+
+/** Mehr als eine Farbe im Bild? */
+async function colourful(png: Buffer): Promise<boolean> {
+  const { data, info } = await sharp(png).raw().toBuffer({ resolveWithObject: true });
+  for (let i = info.channels; i < data.length; i += info.channels) {
+    for (let k = 0; k < 3; k++) if (data[i + k] !== data[k]) return true;
+  }
+  return false;
+}
+
+/**
+ * Das Level ist zu sehen (Definition der Spec): zwei Bilder des Canvas im Abstand
+ * von 500 ms, jedes mit mehr als einer Farbe und voneinander verschieden — das Level
+ * scrollt und feuert von selbst. Versucht es bis zu `timeout` ms lang.
+ */
+async function levelShown(page: Page, timeout = 15_000): Promise<boolean> {
+  const shot = async () => {
+    const box = await page.locator("canvas").boundingBox();
+    return box ? page.screenshot({ clip: box }) : undefined;
+  };
+  const end = Date.now() + timeout;
+  while (Date.now() < end) {
+    const a = await shot();
+    await page.waitForTimeout(500);
+    const b = await shot();
+    if (a && b && Buffer.compare(a, b) !== 0 && (await colourful(a)) && (await colourful(b)))
+      return true;
+  }
+  return false;
+}
+
+const DOVE_LEVEL = "#/dove?level=1&seed=1&invincible=1&from=2100";
 
 const failures: string[] = [];
 
@@ -172,7 +207,7 @@ async function checkWasd(page: Page, label: string): Promise<void> {
 
 /** DOVE Level 1 ab Tick 2100 direkt starten und prüfen, dass HUD und Spielfeld rendern. */
 async function playDove(page: Page, label: string): Promise<void> {
-  await page.goto(`${ORIGIN}/#/dove?level=1&seed=1&invincible=1&from=2100`);
+  await page.goto(`${ORIGIN}/${DOVE_LEVEL}`);
   await page.waitForSelector("body[data-game]", { timeout: 30_000 });
   const state = await page.getAttribute("body", "data-game");
   if (state !== "dove") {
@@ -191,6 +226,7 @@ async function playDove(page: Page, label: string): Promise<void> {
   console.log(`${label}: HUD „${hud}“, Spielfeld ${(field * 100).toFixed(1)} % hell`);
   if (!hud?.match(/\d/)) failures.push(`${label}: HTML-HUD fehlt`);
   if (field < 0.05) failures.push(`${label}: Spielfeld leer (${(field * 100).toFixed(1)} %)`);
+  if (!(await levelShown(page))) failures.push(`${label}: Level nicht zu sehen`);
   await checkPauseControls(page, label);
 }
 
@@ -207,6 +243,60 @@ async function playDoveOriginalHud(page: Page, label: string): Promise<void> {
   console.log(`${label}: Original-HUD ${(hud * 100).toFixed(1)} % hell`);
   if (hud < 0.9)
     failures.push(`${label}: Original-HUD nicht gerendert (${(hud * 100).toFixed(1)} %)`);
+}
+
+/**
+ * DOVE verlassen gibt den WebGL-Kontext frei (der alte Canvas meldet ihn verloren),
+ * und DOVE startet danach fünfmal hintereinander wieder bis ins Level.
+ */
+async function checkDoveLeaveAndReturn(page: Page, label: string): Promise<void> {
+  type Kept = { kept?: HTMLCanvasElement | null };
+  await page.goto(`${ORIGIN}/${DOVE_LEVEL}`);
+  await page.waitForSelector("body[data-game=dove]", { timeout: 30_000 });
+  if (!(await levelShown(page))) failures.push(`${label}: Level nicht zu sehen`);
+  for (let round = 1; round <= 5; round++) {
+    await page.evaluate(() => {
+      (window as Kept).kept = document.querySelector("canvas");
+      location.hash = "#/";
+    });
+    await page.waitForSelector(card("dove"), { timeout: 10_000 });
+    const lost = await page.evaluate(() => {
+      const gl = (window as Kept).kept?.getContext("webgl2") as WebGL2RenderingContext | null;
+      return gl?.isContextLost() ?? false;
+    });
+    if (!lost) failures.push(`${label} ${round}: WebGL-Kontext nach dem Verlassen nicht frei`);
+    await page.evaluate((hash) => (location.hash = hash), DOVE_LEVEL);
+    await page.waitForSelector("body[data-game=dove]", { timeout: 30_000 });
+    if (!(await levelShown(page))) failures.push(`${label} ${round}: Level nicht zu sehen`);
+  }
+  console.log(`${label}: fünfmal verlassen und wieder geöffnet`);
+}
+
+/** Ohne WebGL2: DOVE zeigt einen Hinweis statt des Spiels, jede Taste führt zum Launcher. */
+async function checkDoveWithoutWebgl2(page: Page, label: string): Promise<void> {
+  await page.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (
+      this: HTMLCanvasElement,
+      type: string,
+      ...rest: unknown[]
+    ) {
+      return type === "webgl2"
+        ? null
+        : (original as (...a: unknown[]) => unknown).call(this, type, ...rest);
+    } as typeof original;
+  });
+  await page.goto(`${ORIGIN}/${DOVE_LEVEL}`);
+  const notice = await page
+    // der Ladebildschirm der Shell ist ebenfalls ein Hinweis: auf den Text warten
+    .waitForSelector(".ui-screen[data-kind=notice]:has-text('WebGL 2')", { timeout: 30_000 })
+    .catch(() => null);
+  const text = (await notice?.textContent()) ?? "";
+  console.log(`${label}: „${text.slice(0, 60)}…“`);
+  if (!text.includes("WebGL 2")) failures.push(`${label}: kein Hinweis auf WebGL 2 (${text})`);
+  await page.keyboard.press("Enter");
+  const back = await page.waitForSelector(card("dove"), { timeout: 10_000 }).catch(() => null);
+  if (!back) failures.push(`${label}: nicht zurück im Launcher`);
 }
 
 /** DoveZ-Hauptmenü ohne Logos als HTML: mindestens „Neu“, „Laden“, „Optionen“, „Exit“. */
@@ -300,6 +390,16 @@ try {
   await playDove(cold, "kalt");
   await checkDoveMenus(cold, "dove-menü");
   await cold.close();
+
+  // 1a00. DOVE verlassen und wieder öffnen; ohne WebGL2 ein Hinweis
+  const leave = await browser.newPage({ viewport: { width: 640, height: 480 } });
+  watch(leave, "verlassen");
+  await checkDoveLeaveAndReturn(leave, "verlassen");
+  await leave.close();
+  const noGl = await browser.newPage({ viewport: { width: 640, height: 480 } });
+  watch(noGl, "ohne-webgl2");
+  await checkDoveWithoutWebgl2(noGl, "ohne-webgl2");
+  await noGl.close();
 
   // 1a0. Tastenbelegung „WASD + rechte Hand“
   const wasd = await browser.newPage({ viewport: { width: 640, height: 480 } });
@@ -455,8 +555,18 @@ try {
   const context = await browser.newContext({ viewport: { width: 640, height: 480 } });
   const page = await context.newPage();
   watch(page, "shell");
+  // three.js gehört zu DOVE: der Launcher lädt es bis zur Startseite nicht mit
+  const scripts: Promise<string>[] = [];
+  const collect = (r: Response) => {
+    if (r.url().endsWith(".js")) scripts.push(r.text().catch(() => ""));
+  };
+  page.on("response", collect);
   await page.goto(`${ORIGIN}/`);
   await page.waitForSelector(card("dove"));
+  page.off("response", collect);
+  const withThree = (await Promise.all(scripts)).filter((s) => s.includes("THREE.WebGLRenderer"));
+  console.log(`launcher: ${scripts.length} Skripte, ${withThree.length} davon mit three.js`);
+  if (withThree.length > 0) failures.push("launcher: lädt three.js vor dem Start von DOVE");
   const debugItems = await page.locator('.ui-item[data-id*="/debug/"]').count();
   if (debugItems !== 0) failures.push(`launcher: ${debugItems} Debug-Einträge ohne ?debug`);
   if ((await page.locator(".controls-touch").count()) !== 0)
@@ -506,6 +616,10 @@ try {
     await page.waitForSelector(`${item(`install:${id}`)}[disabled]`, { timeout });
   }
   console.log("Offline-Installation abgeschlossen (DOVE und DoveZ).");
+  // dieselbe Sitzung, die den Hinweis auf Software-Rendering zeigt, spielt DOVE
+  await page.goto(`${ORIGIN}/${DOVE_LEVEL}`);
+  await page.waitForSelector("body[data-game=dove]", { timeout: 30_000 });
+  if (!(await levelShown(page))) failures.push("software: DOVE-Level nicht zu sehen");
 
   // 3. Server beenden: DOVE und das DoveZ-Hauptmenü müssen vollständig aus dem Cache starten
   server.kill();
