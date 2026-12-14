@@ -34,14 +34,15 @@ Open questions are listed in each spec; `spec-build` starts only when a spec has
 ## Feature specs — renderer migration to three.js
 
 Decided 2026-12-14 (design spec, „Renderer three.js *(M9)*"): three.js replaces PixiJS,
-both games become 2.5D. Order is fixed; only the first spec is written yet.
+both games become 2.5D. Order is fixed; specs 3–5 are not written yet.
 
 | # | Spec | Size | What | Depends on | Blocked by |
 | - | ---- | ---- | ---- | ---------- | ---------- |
 | 1 | [`dove-threejs-renderer`](dove-threejs-renderer.md) | L | DOVE draws with three.js in a flat view; picture equal to today within a tolerance (the net) | better after `render-checks-in-ci` | — |
-| 2 | `dove-25d-view` *(not written)* | L | DOVE in 2.5D: depth layers, parallax, light, shadow, extruded sprites, following camera, „Graphics" quality setting, flat camera as debug URL option | 1 | `GameHost` contract change (quality setting); what `xbr`/`original` resolution mean in 2.5D |
+| 2 | [`dove-25d-view`](dove-25d-view.md) | L | DOVE in 2.5D: playfield plane, depth layers, parallax, following camera, flat camera as debug URL option | 1 | — |
+| 2b | [`dove-25d-lighting`](dove-25d-lighting.md) | L | DOVE in 2.5D: light, shadow, extruded sprites, „Graphics" quality setting (one optional `GameHost` field) | 2 | — |
 | 3 | `dovez-threejs-renderer` *(not written)* | L | DoveZ draws with three.js in a flat view, same net as 1 (compositor, strip meshes, blur/lens targets, mosaic) | 1 | — |
-| 4 | `dovez-25d-view` *(not written)* | L | DoveZ in 2.5D, reusing what 2 builds; its 5 parallax layers get real depth | 2, 3 | — |
+| 4 | `dovez-25d-view` *(not written)* | L | DoveZ in 2.5D, reusing what 2 and 2b build; its 5 parallax layers get real depth | 2b, 3 | — |
 | 5 | `remove-pixi` *(not written)* | S | PixiJS and `@clove/pixi-kit` leave the repository; the total JS limit goes back from 500 KB to 450 KB; `dispose-resource-check` counts three.js resources | 3 | — |
 
 Consequences for the M9 specs above: `render-checks-in-ci` gates hashes and draw counts

@@ -1,0 +1,150 @@
+---
+status: todo
+created: 2026-12-14
+size: L
+design: [Renderer three.js (M9), Optional modernizations — Display, Launcher shell]
+games: [dove, shell]
+milestone: M9
+---
+
+# DOVE in 2.5D: light, shadow, extruded sprites and the „Graphics" setting
+
+## Context
+
+`dove-25d-view` puts DOVE's playfield into a perspective view with depth layers and a
+following camera. The owner's 2.5D decision (design spec, „Renderer three.js *(M9)*") also
+asks for light and shadow and for sprites extruded from the original bitmaps, and for a
+quality setting „Graphics: Auto | Low | High" so that weak devices stay playable: Auto picks
+Low when the shell detects software rendering; Low draws layers and parallax only, without
+shadows and extrusion.
+
+There are no 3D models and no normal maps among the assets; depth and surface relief come
+from the original sprites at runtime. `assets/**` is not touched.
+
+## Definitions
+
+- **Logical picture**, **playfield plane**, **background layers** — as in `dove-25d-view`.
+- **Light sources** — a fixed key light from the upper left of the screen for the whole
+  level, plus a short-lived point light at every explosion and at the ship's beam while it
+  is charged; shots of the player glow on the playfield plane.
+- **Shadow** — a dark, semi-transparent copy of the silhouette of every sprite on the
+  playfield plane, drawn on the nearest background layer, offset away from the key light by
+  an amount that grows with the layer's depth.
+- **Extruded sprite** — a sprite on the playfield plane drawn with visible thickness: under
+  the camera's tilt its sides show as darker slices behind its face, its opaque pixels
+  only.
+- **Graphics quality** — the shell setting „Graphics" („Grafik" in German) with the values
+  Auto, Low and High (Auto, Niedrig, Hoch), default Auto. The shell resolves Auto: Low when
+  it detects software rendering, High otherwise and when the detection gives no answer.
+
+## Scope
+
+### In scope
+
+- Relief lighting of the sprites on the playfield plane from the key light and the point
+  lights, with normals derived from the sprites at load time.
+- Shadows of the playfield sprites on the background.
+- Extruded playfield sprites.
+- The „Graphics" setting in the shell (de/en), stored with the other settings, passed to
+  the game live, and DOVE following it.
+
+### Out of scope
+
+- DoveZ — because it is `dovez-25d-view`.
+- Shadows of sprites onto each other on the playfield plane — because all of them lie in
+  one plane; a shadow there would hide what the simulation hits.
+- Lighting of the original HUD — because it is flat screen furniture, not part of the world.
+- Changing the colours of the sprites in the flat view — because `view=flat` is the
+  reference for the original.
+
+## Acceptance criteria
+
+- [ ] AC-01 (state): While the graphics quality is High, a sprite on the playfield plane is
+      shaded by the key light: of two pixels of the same colour in a sprite, one on an edge
+      facing the light and one on an edge facing away, the facing one is drawn brighter.
+- [ ] AC-02 (event): When, with graphics quality High, an explosion starts, then as long as
+      it lasts and is among the 8 newest explosions, the playfield sprites within 120
+      playfield pixels of it are drawn brighter than the same sprites without it, the nearer
+      the brighter.
+- [ ] AC-03 (state): While the graphics quality is High, every sprite on the playfield
+      plane casts a shadow on the background as defined; the shadow does not cover any
+      sprite of the playfield plane.
+- [ ] AC-04 (state): While the graphics quality is High, every playfield sprite shows
+      darker slices of its silhouette behind its face; when the camera follows a ship to one
+      side, the slices show beside the face on that side of the screen (camera right →
+      slices right of the face), and transparent pixels of the sprite add no slices.
+- [ ] AC-05 (state): While the graphics quality is Low, DOVE draws the view of
+      `dove-25d-view` without lighting, shadows and extrusion.
+- [ ] AC-06 (event): When the player opens Settings, then the section Display offers
+      „Graphics" with Auto, Low and High in German and English, Auto preselected; a chosen
+      value survives a reload, and a stored value the shell does not know reads as Auto.
+- [ ] AC-07 (event): When the player changes „Graphics" during a level, then the next frame
+      follows the new value, without a restart and without a change to the simulation.
+- [ ] AC-08 (state): While the shell detects software rendering and „Graphics" is Auto,
+      DOVE draws as on Low.
+- [ ] AC-09 (always): DOVE's golden replays and their hashes are unchanged in both
+      qualities.
+- [ ] AC-10 (always): The built site passes `bun run budget` with the limits in force when
+      this spec is built.
+- [ ] AC-11 (always, local: pinned Chromium): In every DOVE scene of `bun run perf:render`
+      at the default resolution, the draw calls per drawn frame (draws divided by screen
+      renders) are at most 8 on High, and on Low at most those measured at the last commit
+      of `dove-25d-view` (named in `## Evidence`).
+- [ ] AC-12 (option): Where `view=flat` is set, the picture is the flat one of
+      `dove-25d-view` AC-07 regardless of the graphics quality.
+
+## Technical notes
+
+- `GameHost` gets `graphics?: () => "low" | "high"`, read live like `scaleMode`; a game
+  without it treats it as High. It is the one contract change of this spec.
+- Normals come from each sprite atlas at load time (height from alpha and luminance,
+  Sobel), kept as a second texture per atlas; the sprite batch then binds colour and normal
+  textures in pairs, so up to 8 atlases per draw call.
+- Extrusion stacks a few darker slices of the sprite behind its face along the depth axis.
+- The shell's settings and the export format: the new setting is one more field of the
+  settings object; an unknown value reads as Auto (AC-06), so no migration step is needed.
+
+## Edge cases
+
+| Scenario | Expected behavior |
+| -------- | ----------------- |
+| Many explosions at once (boss death) | At most 8 point lights act at the same time, the newest win; light at most doubles a sprite pixel's brightness, clamped per channel |
+| The shell's software detection gives no answer (no WebGL in the probe) | Auto reads as High; if WebGL2 is missing too, DOVE shows its note (`dove-threejs-renderer` AC-11) |
+| „Graphics" changes while the game is paused | The paused picture stays; the next drawn frame uses the new value |
+| A sprite with soft (semi-transparent) edges | Its shadow and slices follow its alpha; pixels with alpha 0 add nothing |
+| Reduced motion | Lighting and shadows stay; only the camera does not follow (`dove-25d-view` AC-05) |
+
+## Assumptions
+
+| Assumption | Reason | Risk |
+| ---------- | ------ | ---- |
+| Normals from alpha and luminance read as relief on the original sprites | The sprites are pre-shaded pixel art; luminance roughly follows their painted shape | Odd relief on flat-coloured sprites; tunable strength |
+| 8 draw calls per drawn frame suffice and stay fluid on real GPUs | Field 2 (nine atlases, colour and normal textures in pairs), shadows 2, HUD 1, upscaling 1, two spare | Measured on devices only through `device-draw-time` |
+
+## Open questions
+
+<!-- One bullet per open question; empty means: everything settled, spec-build may start -->
+
+## Evidence
+
+`dove-25d-view` last commit: —
+
+| AC    | Test | Status | Commit |
+| ----- | ---- | ------ | ------ |
+| AC-01 |      | open   |        |
+| AC-02 |      | open   |        |
+| AC-03 |      | open   |        |
+| AC-04 |      | open   |        |
+| AC-05 |      | open   |        |
+| AC-06 |      | open   |        |
+| AC-07 |      | open   |        |
+| AC-08 |      | open   |        |
+| AC-09 |      | open   |        |
+| AC-10 |      | open   |        |
+| AC-11 |      | open   |        |
+| AC-12 |      | open   |        |
+
+## Decisions
+
+- 2026-12-14: Light, shadow and extrusion as decided by the owner (design spec); the
+  „Graphics" setting with Auto (owner), one optional `GameHost` field.
