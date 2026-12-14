@@ -179,8 +179,6 @@ export default defineConfig({
             // three.js in seinen zwei eigenen Dateien: zusammen über der Grenze je Bundle (120 KB gzip)
             { name: "three-core", test: /[\\/]three[\\/]build[\\/]three\.core\.js$/ },
             { name: "three", test: /[\\/]three[\\/]build[\\/]three\.module\.js$/ },
-            // Pixi (nur noch DoveZ) getrennt vom Code von DoveZ, geteilt ab 600 KB Quelltext
-            { name: "pixi", test: /[\\/]node_modules[\\/].*[\\/]pixi\.js[\\/]/, maxSize: 600000 },
           ],
         },
       },

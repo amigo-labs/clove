@@ -1,8 +1,5 @@
 import type { GameHost, GameInstance, GameModule } from "@clove/core";
 import { DOVEZ_GAMEPAD, DOVEZ_PADS } from "./controls";
-import { bootAssetViewer } from "./debug/AssetViewer";
-import { bootLevelViewer } from "./debug/LevelViewer";
-import { bootGame } from "./game/Game";
 
 /**
  * DoveZ als `GameModule`. M8 im Aufbau: `#/dovez` zeigt Logos, Intro und das
@@ -28,13 +25,18 @@ const dovez: GameModule = {
   gamepad: DOVEZ_GAMEPAD,
   pads: DOVEZ_PADS,
   async boot(host: GameHost, options = {}): Promise<GameInstance> {
-    if (options["view"] === "debug/assets") return bootAssetViewer(host);
-    if (options["view"] === "debug/level") return bootLevelViewer(host);
+    // Debug-Ansichten erst bei Bedarf nachladen: sie gehören nicht ins Bundle des Spiels
+    if (options["view"] === "debug/assets")
+      return (await import("./debug/AssetViewer")).bootAssetViewer(host);
+    if (options["view"] === "debug/level")
+      return (await import("./debug/LevelViewer")).bootLevelViewer(host);
     const num = (k: string) => {
       const v = options[k];
       return v !== undefined && v !== "" && Number.isFinite(Number(v)) ? Number(v) : undefined;
     };
     const screen = options["screen"];
+    // das Spiel ebenso: Spiel und Debug-Ansichten je als eigener Chunk, keiner über 120 KB gzip
+    const { bootGame } = await import("./game/Game");
     return bootGame(host, {
       level: options["level"] || undefined,
       from: num("from") ?? 0,
