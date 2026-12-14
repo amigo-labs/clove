@@ -31,6 +31,24 @@ devices or the original and can wait on people without blocking the rest.
 
 Open questions are listed in each spec; `spec-build` starts only when a spec has none.
 
+## Feature specs — renderer migration to three.js
+
+Decided 2026-12-14 (design spec, „Renderer three.js *(M9)*"): three.js replaces PixiJS,
+both games become 2.5D. Order is fixed; only the first spec is written yet.
+
+| # | Spec | Size | What | Depends on | Blocked by |
+| - | ---- | ---- | ---- | ---------- | ---------- |
+| 1 | [`dove-threejs-renderer`](dove-threejs-renderer.md) | L | DOVE draws with three.js in a flat view; picture equal to today within a tolerance (the net) | better after `render-checks-in-ci` | — |
+| 2 | `dove-25d-view` *(not written)* | L | DOVE in 2.5D: depth layers, parallax, light, shadow, extruded sprites, following camera, „Graphics" quality setting, flat camera as debug URL option | 1 | `GameHost` contract change (quality setting); what `xbr`/`original` resolution mean in 2.5D |
+| 3 | `dovez-threejs-renderer` *(not written)* | L | DoveZ draws with three.js in a flat view, same net as 1 (compositor, strip meshes, blur/lens targets, mosaic) | 1 | — |
+| 4 | `dovez-25d-view` *(not written)* | L | DoveZ in 2.5D, reusing what 2 builds; its 5 parallax layers get real depth | 2, 3 | — |
+| 5 | `remove-pixi` *(not written)* | S | PixiJS and `@clove/pixi-kit` leave the repository; `frames`, `perf:render`, `dispose-resource-check` count three.js resources | 3 | — |
+
+Consequences for the M9 specs above: `render-checks-in-ci` gates hashes and draw counts
+that this migration rewrites on purpose (each step rewrites them in its own commit);
+`original-reference-frames` uses the flat debug camera once 2 is done;
+`dispose-resource-check` counts PixiJS textures until 5.
+
 ## Done
 
 | Spec | Accepted |

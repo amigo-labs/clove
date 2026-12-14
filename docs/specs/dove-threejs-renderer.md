@@ -1,0 +1,204 @@
+---
+status: todo
+created: 2026-12-14
+size: L
+design: [Constraints set by the user, Package layout (core / pixi-kit), Rendering, Renderer three.js (M9), Launcher shell, Optional modernizations — Display]
+games: [dove]
+milestone: M9
+---
+
+# DOVE on three.js (flat view)
+
+## Context
+
+The owner decided on 2026-12-14 to replace PixiJS with three.js and to show both games
+as a 2.5D world: depth layers with parallax, light and shadow, extruded sprites, a fixed
+camera that follows the player slightly. The simulation, the assets and the rules stay 1:1;
+the presentation no longer does. The decision is recorded in the design spec
+(„Renderer three.js *(M9)*").
+
+The migration is split into five specs (spec index, „Renderer migration"). This is the
+first: DOVE draws with three.js instead of PixiJS, **with a flat orthographic view whose
+picture equals today's within a small tolerance** (AC-02). No 2.5D yet. The point of this
+step is a net: as long as the picture is equal, every difference after the switch is a bug
+of the port and not a design choice, and the 2.5D work (`dove-25d-view`) starts on a
+renderer that is known to be correct.
+
+What DOVE draws into its canvas is the level (`GameScreen`: playfield, sprites, particles,
+the original HUD, the bitmap-font texts); every other DOVE screen is HTML drawn by the shell
+and is not touched. What DOVE uses from PixiJS today: its renderer
+(`packages/game-dove/src/render`: frame cache, sprite pool, particles, bitmap font), the
+flow's stage, and from `@clove/pixi-kit` the screen root (scaling, letterbox, `setView`),
+the texture registry, the rect cache, `stageChanges`, the window-focus helper, the draw
+probe and the xBR upscaler. DoveZ keeps using PixiJS until `dovez-threejs-renderer`; both
+renderers live in the repository until `remove-pixi`.
+
+## Definitions
+
+- **Base commit** — the parent of the first commit that implements this spec, named in
+  the `## Evidence` section by its hash. Reference pictures and counts are produced by
+  checking that commit out and running the named command there; they are not committed.
+- **Level is shown** — two browser screenshots of the canvas element (Playwright), taken
+  500 ms apart while the level is not held, each hold more than one colour and differ from
+  each other (the level scrolls and fires automatically). Pin mode may be on.
+- **Leaving DOVE** — the route changes from DOVE to the launcher or to DoveZ, which makes
+  the shell call DOVE's `dispose()`.
+- **Software-rendering note** — the note under Settings → Display that the shell shows
+  when it detects drawing without the graphics card (text key in the shell's `texts.ts`).
+
+## Scope
+
+### In scope
+
+- Everything DOVE draws into its canvas from `boot()` on, drawn with three.js.
+- The display settings that act on DOVE's canvas today: scale mode, render resolution
+  (`original`, `xbr`, `hd`), HUD mode, the logical size attributes.
+- What the debug tools need from DOVE's canvas: pin mode keeps the picture, the draw
+  probe still measures.
+- A note instead of a blank canvas when the browser offers no WebGL2, which three.js
+  needs.
+- Keeping three.js out of what the launcher needs before DOVE is opened.
+
+### Out of scope
+
+- Any 2.5D effect (depth, parallax, light, shadow, extrusion, camera movement) — because
+  it is `dove-25d-view`, and mixing it in here would remove the picture-equality net.
+- DoveZ — because it is `dovez-threejs-renderer`; it stays on PixiJS meanwhile.
+- Removing PixiJS, `@clove/pixi-kit` and their dependency entries from the repository —
+  because DoveZ still needs them; that is `remove-pixi`. DOVE's own package drops them.
+- A fallback renderer for browsers without WebGL2, and a restore after a lost WebGL
+  context — because the owner chose to require WebGL2 with a note (AC-11), and the PixiJS
+  renderer has no restore either.
+- Raising any size budget — because the owner chose to load three.js lazily within the
+  present limits; if that is impossible it is a stopping point, not a change of this spec.
+- The HTML screens and the HTML HUD — because the shell draws them, not the renderer.
+- Picture equality on real GPUs — because only the pinned Chromium with SwiftShader gives
+  reproducible pictures; real devices are `device-draw-time`.
+
+## Acceptance criteria
+
+- [ ] AC-01 (always): DOVE draws its canvas with three.js and does not depend on PixiJS:
+      no module of `packages/game-dove/src` imports `pixi.js` or `@clove/pixi-kit`, and
+      DOVE's package lists neither as a dependency.
+- [ ] AC-02 (always, local: pinned Chromium): For each DOVE scene of `bun run frames`
+      (`dove-1`, `dove-1-hud`, `dove-1-int`, `dove-1-hd`, `dove-1-xbr`, `dove-1-xbr-int`,
+      `dove-6`, `dove-6-xbr`, `dove-11`), the picture `frames --save` writes (a screenshot
+      of the canvas's box on the page) differs from the picture saved for the same scene at
+      the base commit in at most 0.5 % of its pixels by more than 8 of 255 in any colour
+      channel; pictures of different sizes count as a failure.
+- [ ] AC-03 (always): DOVE's golden replays and the hashes in
+      `packages/game-dove/test/replays/*.json` are unchanged.
+- [ ] AC-04 (always): The built site passes `bun run budget` (every JS file under
+      120 KB gzip, all JS under 450 KB gzip, `index.html` under 20 KB) with the limits
+      unchanged.
+- [ ] AC-05 (event): When the launcher is opened in a browser profile without a service
+      worker and shows its start page, then none of the JS files the page has fetched up
+      to that point contains the text `THREE.WebGLRenderer` (a message string of
+      three.js's renderer that survives minification).
+- [ ] AC-06 (event): When DOVE is opened offline after the site and DOVE's game data were
+      installed, then the level is shown.
+- [ ] AC-07 (event): When, with pin mode on and the level shown, a pin is taken (which
+      holds the level), then the picture the pin reads back from the canvas itself (not a
+      screenshot) holds more than one colour.
+- [ ] AC-08 (event): When the player leaves DOVE, then the WebGL context of DOVE's
+      canvas is lost (released by DOVE, so the browser frees every GPU resource DOVE
+      created in it); and when DOVE is opened again afterwards, five times in a row, the
+      level is shown each time.
+- [ ] AC-09 (always, local: pinned Chromium): In every DOVE scene of `bun run perf:render`,
+      run with the default resolution, with `--resolution=xbr` and with `--resolution=hd`,
+      the mean draw calls per frame are at most 105 % of the mean measured at the base
+      commit on the same machine.
+- [ ] AC-10 (event): When the shell detects software rendering, then within the same page
+      session the software-rendering note is on Settings → Display and, after opening
+      DOVE, the level is shown.
+- [ ] AC-11 (error): If DOVE cannot create a WebGL2 context on its canvas (not offered by
+      the browser, or refused), then opening DOVE shows a
+      note in the player's language (German or English) that the browser does not support
+      the needed graphics, and the player gets back to the launcher from it; no error is
+      left uncaught.
+
+## Technical notes
+
+- Reference data for AC-02 and AC-09: at the base commit,
+  `bun run frames --save=<dir> --only=dove` and `bun run perf:render`. `frames.json` gets
+  the new DOVE hashes in this series as an intended image change: the pictures differ
+  within AC-02's tolerance, so their SHA-256 changes.
+- AC-05 is about the cold start only. After installing, the service worker precaches all
+  app JS, the three.js chunk included (`sw.ts`); that is intended, so DOVE starts offline
+  (AC-06).
+- The architecture test's grep and oxlint override on `sim/**` add `three` to the
+  forbidden imports (determinism rule 1; the list grows, nothing is weakened).
+- `@clove/pixi-kit` helpers that are not Pixi-specific (window focus, probe) may move to a
+  place both renderers can use; the ones that are (`stageChanges`, scaling, xBR) get a
+  three.js counterpart.
+- Everything in the canvas keeps using the original bitmap fonts (`text.spr`,
+  `text2.spr`) as textures; no three.js text geometry, no canvas font.
+
+## Edge cases
+
+| Scenario | Expected behavior |
+| -------- | ----------------- |
+| The player leaves DOVE while three.js or its textures are still loading | The shell's boot generation check drops the late boot as it does today; the console shows no uncaught error and no unhandled rejection |
+| The player switches DOVE → DoveZ → DOVE several times | The shell creates a new canvas per boot, so the two renderers never share a WebGL context; each start shows the level (AC-08) |
+| The JS chunk of three.js cannot be fetched (offline before installing) | DOVE does not start, exactly as today when DOVE's own chunk cannot be fetched offline |
+| A new build is deployed while DOVE runs | The running page keeps its chunks; the new version applies after reload, as for every other chunk |
+| The WebGL context is lost while a level runs | No new handling (out of scope) |
+| WebGL1 only (old browser) | Treated like no WebGL2: the note of AC-11 |
+| Window resized, moved to a screen with another pixel ratio, or scale mode changed in a level | The picture follows the new size, ratio and mode, as it does today |
+| `hd` or `xbr` in a very large window | The canvas is never larger than the scale cap of the display rules (factor m ≤ 4), as today |
+| Smooth scale mode | The browser scales the 1× canvas; the renderer draws the same picture as in `fit` |
+| The tab is hidden or loses focus in a level | The game pauses as today (window-focus behaviour unchanged) |
+| A sprite texture of the manifest fails to load | DOVE's boot fails the way it fails today for a missing asset; no placeholder |
+
+## Assumptions
+
+| Assumption | Reason | Risk |
+| ---------- | ------ | ---- |
+| three.js, tree-shaken to what DOVE uses, fits into one chunk under 120 KB gzip, and all JS — PixiJS for DoveZ and three.js for DOVE together, until `remove-pixi` — stays under 450 KB gzip | Estimate, not measured: DOVE needs the WebGL renderer, an orthographic camera, instanced quads and one shader material, not loaders, controls or lights; DOVE's own Pixi code leaves the bundle | If either limit is exceeded, stop and ask the owner (stopping point „raising a size budget"); measuring both is the first build step |
+| A 5 % margin on the mean draw calls (AC-09) absorbs run-to-run differences | The calls per frame do not depend on the GPU, but `perf:render` averages over a timed window, so a run covers slightly different parts of the scene; base and new run on the same machine | Too tight: AC-09 flips on noise and goes back to the owner; too loose: a real regression of under 5 % passes |
+| Draw calls can match PixiJS's batching | DOVE draws up to 1024 particles and 512 shots; PixiJS batches several textures per call, three.js needs instancing or an atlas per layer to match it — not measured | If not, the measured gap goes to the owner before AC-09 is changed |
+| The `smooth` scale mode needs no scene of its own | It is CSS scaling of the canvas `fit` draws, the renderer is not involved | Low |
+| The flat view becomes a debug URL option in `dove-25d-view` | Owner's answer: no flat setting for players, a flat camera for the original comparison and pins | The debug camera can drift from the 2.5D renderer unless `dove-25d-view` keeps AC-02's scenes for it |
+
+## Open questions
+
+<!-- One bullet per open question; empty means: everything settled, spec-build may start -->
+
+## Evidence
+
+Base commit: —
+
+| AC    | Test | Status | Commit |
+| ----- | ---- | ------ | ------ |
+| AC-01 |      | open   |        |
+| AC-02 |      | open   |        |
+| AC-03 |      | open   |        |
+| AC-04 |      | open   |        |
+| AC-05 |      | open   |        |
+| AC-06 |      | open   |        |
+| AC-07 |      | open   |        |
+| AC-08 |      | open   |        |
+| AC-09 |      | open   |        |
+| AC-10 |      | open   |        |
+| AC-11 |      | open   |        |
+
+## Decisions
+
+- 2026-12-14: three.js replaces PixiJS, 2.5D becomes the only view for players; the
+  migration starts with DOVE in a flat view as a net (owner). Recorded in the design spec.
+- 2026-12-14: Picture equality means at most 0.5 % of pixels differing by more than 8/255
+  per channel (owner), because two renderers cannot be expected to round and blend
+  bit-identically, while a moved or missing sprite exceeds that at once.
+- 2026-12-14: three.js is loaded lazily inside the present budget (owner).
+- 2026-12-14: Without WebGL2, DOVE shows a note instead of starting (owner): current
+  three.js needs WebGL2, and the browsers without it are a very small share. The note is a
+  DOVE text (de/en) shown through the existing `UiScreen` note, so the `GameHost`
+  contract does not change.
+- 2026-12-14: Freed GPU resources are proven by the lost context of the old canvas
+  (AC-08), because that is observable from the page and frees everything at once, while a
+  renderer's own counters are internal; a general counter is `dispose-resource-check`.
+- 2026-12-14: AC-01 is phrased as an import and dependency ban because that is the
+  observable form of „DOVE no longer depends on PixiJS", which `remove-pixi` relies on.
+- 2026-12-14: Draw calls (AC-09) rather than frame time are the performance bar, because
+  times under SwiftShader vary by a multiple and are not comparable (`render-checks-in-ci`),
+  while the counts are device-independent.

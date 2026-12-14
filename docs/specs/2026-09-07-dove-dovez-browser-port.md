@@ -36,9 +36,9 @@ records the findings and the build plan.
 
 | Decision | Choice |
 |---|---|
-| Fidelity | **1:1 port with original assets** |
+| Fidelity | **1:1 port with original assets** — *(M9)* simulation, rules and assets stay 1:1; the presentation becomes 2.5D (see „Renderer three.js") |
 | All-in-one | **One launcher, two games** — shared shell, separate engines |
-| Renderer | **PixiJS** (WebGL 2D) |
+| Renderer | ~~**PixiJS** (WebGL 2D)~~ *(M9)* **three.js**, 2.5D view (see „Renderer three.js"); PixiJS until the migration is done |
 | Game logic | **TypeScript** |
 | Order | **DOVE first**, DoveZ as the second stage |
 | Tracker music | **`libopenmpt.js` at runtime** (~4 MB of modules instead of 60–100 MB OGG) |
@@ -481,6 +481,37 @@ fixed layer order without `sortableChildren`. Bitmap fonts from `text.spr` and
 `text2.spr` — never Pixi `Text` with a canvas font, that would not be a 1:1 port.
 *(M3)* `text.spr`: 31×3 glyphs of 8×12 each, mapping from `GetLetter` (A–Z,
 digits, punctuation, umlauts); sliced at runtime as sub-textures.
+
+### Renderer three.js *(M9)*
+
+Decided by the owner on 2026-12-14: **three.js replaces PixiJS** in both games, and the
+games are shown as a **2.5D world** — depth layers with parallax, light and shadow,
+sprites extruded from the original bitmaps, a fixed, slightly tilted camera that follows
+the player by a few degrees (none with reduced motion). There are no 3D models; all depth
+is built from the original sprites at runtime, `assets/**` is unchanged.
+
+- **What stays 1:1:** simulation, rules, assets, sounds, the bitmap-font rule for
+  everything in the canvas. The simulation stays two-dimensional; collision, bounds and
+  the pointer target are computed in playfield pixels as before, so replays and level
+  hashes do not move. `sim/**` must not import `three` (same rule as for Pixi).
+- **What no longer is:** the picture. 2.5D is the only view for players — this is not an
+  „optional modernization" that can be turned off. A **flat orthographic camera** remains
+  as a debug URL option (loaded on demand like the other debug tools) for the comparison
+  with frames of the original (`original-reference-frames`) and for verification pins.
+- **Quality:** a setting „Graphics: Auto | Low | High"; Auto picks Low when the shell
+  detects software rendering. Low draws layers and parallax only, without shadows and
+  extrusion.
+- **Bundle:** three.js is loaded with a dynamic `import()` when a game boots, inside the
+  existing size budget; if it does not fit, the budget question goes back to the owner.
+- **WebGL2 required:** current three.js needs WebGL2. Without it a game shows a note
+  (its own text, through the `UiScreen` note) instead of starting; there is no fallback
+  renderer.
+- **Order:** DOVE on three.js with a flat view that matches today's picture (the net),
+  DOVE in 2.5D, DoveZ on three.js, DoveZ in 2.5D, then PixiJS and `@clove/pixi-kit` are
+  removed. Until then both renderers live in the repository. Specs: see the spec index,
+  „Renderer migration".
+- The rendering rules above (`antialias: false`, nearest filtering, fixed layer order)
+  apply to the flat view; the 2.5D view settles its own in `dove-25d-view`.
 
 ### Launcher shell
 
