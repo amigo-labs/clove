@@ -1,5 +1,4 @@
-import { WindowFocus } from "@clove/pixi-kit";
-import { Container } from "pixi.js";
+import { type SpriteBatch, WindowFocus } from "@clove/three-kit";
 import { DoveInput } from "../../input";
 import { Renderer } from "../../render/Renderer";
 import { DEATH_END, DEATH_STEP, FIELD_H } from "../../sim/constants";
@@ -30,7 +29,6 @@ export type TickRecorder = (input: number, world: World) => void;
  */
 export class GameScreen implements Screen<GameResult> {
   readonly images: string[];
-  readonly root = new Container();
   private readonly renderer: Renderer;
   private readonly input: DoveInput;
   private paused = false;
@@ -65,7 +63,6 @@ export class GameScreen implements Screen<GameResult> {
         );
       },
     });
-    this.root.addChild(this.renderer.root);
   }
 
   update(): GameResult | undefined {
@@ -122,9 +119,12 @@ export class GameScreen implements Screen<GameResult> {
     this.renderer.render();
   }
 
+  draw(batch: SpriteBatch): void {
+    this.renderer.draw(batch);
+  }
+
   dispose(): void {
     this.focus.dispose();
     this.renderer.destroy();
-    this.root.destroy({ children: true });
   }
 }

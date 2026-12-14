@@ -6,12 +6,13 @@ import {
   type GameModule,
   type Replay,
 } from "@clove/core";
-import { TextureRegistry, createScreen } from "@clove/pixi-kit";
+import { SpriteBatch, TextureRegistry, createScreen } from "@clove/three-kit";
 import { DoveAudio } from "./audio/DoveAudio";
 import { Flow, type DebugStart, type FlowOptions } from "./flow/Flow";
 import { FrameCache } from "./render/FrameCache";
 import { KeyEdges } from "./flow/input";
 import type { FlowEnv } from "./flow/screen";
+import { Stage } from "./flow/stage";
 import { DOVE_GAMEPAD } from "./controls";
 import { doveHud, spriteSheet } from "./hud";
 import type { BoundKeys } from "./scriptText";
@@ -75,14 +76,16 @@ const dove: GameModule = {
   preload: ["core", "screens"],
   gamepad: DOVE_GAMEPAD,
   async boot(host: GameHost, options = {}): Promise<DoveInstance> {
-    const app = await createScreen({
+    const screen = createScreen({
       canvas: host.canvas,
       width: SCREEN_WIDTH,
       height: SCREEN_HEIGHT,
       scale: () => host.scaleMode?.() ?? "integer",
       resolution: () => host.resolution?.() ?? "original",
     });
-    const textures = new TextureRegistry(host.assets, app.renderer);
+    const textures = new TextureRegistry(host.assets, screen.renderer);
+    const batch = new SpriteBatch(SCREEN_WIDTH, SCREEN_HEIGHT, textures.white.texture);
+    const stage = new Stage();
     const audio = host.audio
       ? await DoveAudio.create(host.audio, host.assets).catch((e: unknown) => {
           console.warn("Audio nicht verfügbar:", e);
@@ -122,12 +125,15 @@ const dove: GameModule = {
         if (inputs.length % HASH_INTERVAL === 0) hashes.push(world.hash());
       },
     };
-    const flow = new Flow(env, app.stage, flowOptions);
-    const frame = () => {
-      if (flow.frame()) app.render();
-    };
-    app.ticker.add(frame);
-    app.ticker.start();
+    const flow = new Flow(env, stage, flowOptions);
+    // je Anzeigebild: fällige Ticks, und nur bei geändertem Bild neu zeichnen
+    screen.renderer.setAnimationLoop(() => {
+      if (!flow.frame()) return;
+      batch.begin();
+      stage.draw(batch);
+      batch.end();
+      screen.render(batch.scene, batch.camera);
+    });
     flow.main().catch((e: unknown) => console.error("DOVE-Ablauf abgebrochen:", e));
 
     const ss = spriteSheet(host.assets, "image/ss");
@@ -153,12 +159,13 @@ const dove: GameModule = {
         hashes: [...hashes],
       }),
       dispose() {
-        app.ticker.remove(frame);
+        screen.renderer.setAnimationLoop(null);
         flow.dispose();
         audio?.dispose();
         env.frames.clear();
-        app.destroy({ removeView: false }, { children: true });
+        batch.dispose();
         textures.destroy();
+        screen.destroy();
       },
     };
   },

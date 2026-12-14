@@ -1,4 +1,4 @@
-import { type Container, Sprite, Texture } from "pixi.js";
+import type { Frame, SpriteLayer } from "@clove/three-kit";
 import { Effect } from "../sim/actions";
 
 const MAX = 2000;
@@ -17,7 +17,6 @@ const COLORS = [0xffffff, 0xffee88, 0xffaa33, 0xff6611, 0xaa3300];
  * Referenzaufnahmen abgleichen).
  */
 export class Particles {
-  private readonly sprites: Sprite[] = [];
   private readonly x = new Float32Array(MAX);
   private readonly y = new Float32Array(MAX);
   private readonly vx = new Float32Array(MAX);
@@ -25,11 +24,13 @@ export class Particles {
   private readonly life = new Int16Array(MAX);
   /** Im letzten Tick lebendig: auch ein gerade erloschener Funke ist noch ein Bild lang sichtbar. */
   private readonly shown = new Uint8Array(MAX);
-  /** Zuletzt gesetzte Farbe je Sprite: Pixis `tint` rechnet bei jeder Zuweisung um. */
-  private readonly tints = new Int32Array(MAX);
   private seed = 12345;
 
-  constructor(private readonly layer: Container) {}
+  constructor(
+    private readonly layer: SpriteLayer,
+    /** Weiße Fläche, je Funke ein Pixel. */
+    private readonly white: Frame,
+  ) {}
 
   private rand(): number {
     this.seed = (Math.imul(this.seed, 1664525) + 1013904223) | 0;
@@ -74,32 +75,13 @@ export class Particles {
     }
   }
 
-  /** Die Sprites auf den Stand des letzten Ticks bringen. */
+  /** Die Funken auf dem Stand des letzten Ticks in die Ebene schreiben. */
   draw(): void {
+    this.layer.clear();
     for (let i = 0; i < MAX; i++) {
-      let s = this.sprites[i];
-      if (!this.shown[i]) {
-        if (s) s.visible = false;
-        continue;
-      }
-      if (!s) {
-        s = new Sprite(Texture.WHITE);
-        s.setSize(1, 1);
-        this.sprites[i] = s;
-        this.tints[i] = 0xffffff;
-        this.layer.addChild(s);
-      }
-      s.visible = true;
-      s.position.set(Math.round(this.x[i]!), Math.round(this.y[i]!));
+      if (!this.shown[i]) continue;
       const tint = COLORS[Math.min(COLORS.length - 1, Math.floor((40 - this.life[i]!) / 8))]!;
-      if (this.tints[i] !== tint) {
-        s.tint = tint;
-        this.tints[i] = tint;
-      }
+      this.layer.put(this.white, Math.round(this.x[i]!), Math.round(this.y[i]!), tint);
     }
-  }
-
-  destroy(): void {
-    this.sprites.length = 0;
   }
 }

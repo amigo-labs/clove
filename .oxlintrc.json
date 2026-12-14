@@ -35,9 +35,13 @@
                   "pixi.js/*",
                   "@pixi/*",
                   "@clove/pixi-kit",
-                  "@clove/pixi-kit/*"
+                  "@clove/pixi-kit/*",
+                  "three",
+                  "three/*",
+                  "@clove/three-kit",
+                  "@clove/three-kit/*"
                 ],
-                "message": "Die Simulation darf Pixi nie sehen (Determinismus-Grenze)."
+                "message": "Die Simulation darf Pixi und three.js nie sehen (Determinismus-Grenze)."
               }
             ]
           }

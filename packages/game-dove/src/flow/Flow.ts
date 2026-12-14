@@ -1,7 +1,6 @@
 import { FixedStepLoop, isSettingsPage } from "@clove/core";
-import { probeEnd, probeStart, setView, stageChanges } from "@clove/pixi-kit";
+import { probeEnd, probeStart, setView } from "@clove/three-kit";
 import type { DoveIntro } from "@clove/formats";
-import type { Container } from "pixi.js";
 import { DoveAudio } from "../audio/DoveAudio";
 import { loadLevel } from "../data/loadLevel";
 import { spriteSheet } from "../hud";
@@ -45,6 +44,7 @@ import {
 } from "./menus";
 import { type FlowEnv, type Screen, rndFloat } from "./screen";
 import { GameScreen, type TickRecorder } from "./screens/GameScreen";
+import type { Stage } from "./stage";
 import { type StageEnv, introStage, outroStage } from "./stages";
 
 const CONFIG_KEY = "config";
@@ -92,19 +92,16 @@ export class Flow {
   private config: Config;
   private highscores: HighscoreEntry[];
   private readonly sprite: SpriteOf;
-  /** Bildschirm hinzugekommen oder entfernt: das nächste Bild zeichnen, auch ohne Tick. */
-  private readonly takeStale: () => boolean;
-
   constructor(
     private readonly env: FlowEnv,
-    private readonly stage: Container,
+    /** Was der Canvas zeigt; ein Bildschirm hinzugekommen oder entfernt: das nächste Bild zeichnen, auch ohne Tick. */
+    private readonly stage: Stage,
     private readonly opts: FlowOptions,
   ) {
     const storage = env.host.storage;
     this.config = parseConfig(storage.get(CONFIG_KEY));
     this.highscores = parseHighscores(storage.get(HIGHSCORE_KEY)) ?? defaultHighscores(env.rnd);
     this.sprite = (id, r) => spriteSheet(env.host.assets, id)(r);
-    this.takeStale = stageChanges(stage);
     // die Marke im Kopf aller Seiten, wie in DoveZ
     env.host.ui.brand?.({ name: "DOVE", logo: logo(this.sprite) });
   }
@@ -118,7 +115,7 @@ export class Flow {
     const screen = this.current;
     if (!screen) {
       this.loop.reset(now);
-      return this.takeStale();
+      return this.stage.takeChanged();
     }
     const ticks = this.loop.frame(now);
     const sim = probeStart();
@@ -128,12 +125,12 @@ export class Flow {
       if (r !== undefined) {
         probeEnd("sim", sim, i + 1);
         this.finish(r);
-        return this.takeStale();
+        return this.stage.takeChanged();
       }
     }
     probeEnd("sim", sim, ticks);
     setView(this.env.host.canvas, screen.viewHeight?.() ?? null);
-    const stale = this.takeStale();
+    const stale = this.stage.takeChanged();
     // ohne neuen Tick bleibt das Bild (alles Bewegte läuft im Takt der Simulation)
     if ((ticks === 0 || screen.frozen === true) && !stale) return false;
     const draw = probeStart();
@@ -152,7 +149,7 @@ export class Flow {
     const resolve = this.resolveCurrent;
     this.current = undefined;
     this.resolveCurrent = undefined;
-    if (screen) this.stage.removeChild(screen.root);
+    if (screen) this.stage.remove(screen);
     resolve?.(result);
   }
 
@@ -161,7 +158,7 @@ export class Flow {
     this.live.add(screen as Screen<unknown>);
     await this.env.textures.load(screen.images);
     if (this.disposed) return new Promise<R>(() => {});
-    this.stage.addChild(screen.root);
+    this.stage.add(screen);
     this.current = screen as Screen<unknown>;
     this.loop.reset(this.env.host.now());
     screen.render();
@@ -414,10 +411,10 @@ export class Flow {
         } else {
           this.music("music/gameover");
           // Continue wie in DoveZ über dem eingefrorenen Level
-          this.stage.addChild(game.root);
+          this.stage.add(game);
           game.render();
           const yes = await this.continueGame(r.score);
-          this.stage.removeChild(game.root);
+          this.stage.remove(game);
           if (!yes) {
             await this.enterHighscore(r.score);
             return;
@@ -463,7 +460,7 @@ export class Flow {
     this.current = undefined;
     this.resolveCurrent = undefined;
     for (const screen of this.live) {
-      this.stage.removeChild(screen.root);
+      this.stage.remove(screen);
       screen.dispose();
     }
     this.live.clear();

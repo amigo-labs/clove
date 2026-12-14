@@ -1,8 +1,8 @@
 /**
  * Architektur-Gate für die deterministische Simulation.
  *
- * oxlint (`.oxlintrc.json`, Override auf `packages/<pkg>/src/sim/`) sperrt Pixi-Importe
- * sowie `window`, `document` und `performance`. `Math.random` und `Date.now` sind
+ * oxlint (`.oxlintrc.json`, Override auf `packages/<pkg>/src/sim/`) sperrt Pixi- und
+ * three.js-Importe sowie `window`, `document` und `performance`. `Math.random` und `Date.now` sind
  * Eigenschaftszugriffe, die sich dort nicht zuverlässig sperren lassen — daher
  * zusätzlich dieses Grep über denselben Pfad.
  */
@@ -14,6 +14,7 @@ const ROOT = join(import.meta.dir, "..");
 
 const FORBIDDEN: readonly [RegExp, string][] = [
   [/\bfrom\s+["'](?:pixi\.js|@pixi\/|@clove\/pixi-kit)/, "Pixi-Import"],
+  [/\bfrom\s+["'](?:three(?:\/[^"']*)?|@clove\/three-kit)["']/, "three.js-Import"],
   [/\bwindow\./, "window"],
   [/\bdocument\./, "document"],
   [/\bperformance\./, "performance"],
@@ -29,9 +30,20 @@ describe("Simulation bleibt deterministisch", () => {
   test("das Gate erkennt jede verbotene Form", () => {
     expect(
       simViolations(
-        'import { Sprite } from "pixi.js";\nwindow.x; document.y; performance.now(); Math.random(); Date.now();',
+        'import { Sprite } from "pixi.js";\nimport { Mesh } from "three";\nwindow.x; document.y; performance.now(); Math.random(); Date.now();',
       ),
-    ).toEqual(["Pixi-Import", "window", "document", "performance", "Math.random", "Date.now"]);
+    ).toEqual([
+      "Pixi-Import",
+      "three.js-Import",
+      "window",
+      "document",
+      "performance",
+      "Math.random",
+      "Date.now",
+    ]);
+    expect(simViolations('import { SpriteBatch } from "@clove/three-kit";')).toEqual([
+      "three.js-Import",
+    ]);
     expect(simViolations("const rng = xorshift32(seed);")).toEqual([]);
   });
 
@@ -101,5 +113,32 @@ describe("isomorphe Pakete bleiben I/O-frei", () => {
       if (NODE_ONLY.test(await Bun.file(join(ROOT, file)).text())) found.push(file);
     }
     expect(found).toEqual([]);
+  });
+});
+
+/**
+ * DOVE zeichnet mit three.js (`docs/specs/dove-threejs-renderer.md`): kein Modul des Spiels
+ * kennt Pixi, und sein Paket hängt nicht davon ab — DoveZ allein hält Pixi bis `remove-pixi`.
+ */
+describe("DOVE ohne Pixi", () => {
+  test("kein Modul von game-dove importiert Pixi", async () => {
+    const found: string[] = [];
+    for await (const file of new Glob("packages/game-dove/src/**/*.ts").scan(ROOT)) {
+      const source = await Bun.file(join(ROOT, file)).text();
+      if (/\bfrom\s+["'](?:pixi\.js|@pixi\/|@clove\/pixi-kit)/.test(source)) found.push(file);
+    }
+    expect(found).toEqual([]);
+  });
+
+  test("das Paket von DOVE nennt weder pixi.js noch @clove/pixi-kit", async () => {
+    const pkg = (await Bun.file(join(ROOT, "packages/game-dove/package.json")).json()) as {
+      dependencies?: Record<string, string>;
+      devDependencies?: Record<string, string>;
+    };
+    const names = Object.keys({ ...pkg.dependencies, ...pkg.devDependencies });
+    expect(
+      names.filter((n) => n === "pixi.js" || n.startsWith("@pixi/") || n === "@clove/pixi-kit"),
+    ).toEqual([]);
+    expect(names).toContain("@clove/three-kit");
   });
 });
