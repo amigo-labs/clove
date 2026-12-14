@@ -13,14 +13,16 @@ against the running original is pending (`docs/playtest-checklist.md`).
 
 - **TypeScript only**, Bun workspaces (runtime, tests), `tsc` strict with
   `noUncheckedIndexedAccess`, oxlint (lint) + oxfmt (format), Vite for the shell,
-  PixiJS 8 for the levels.
+  three.js for the levels of DOVE, PixiJS 8 for DoveZ — the migration to three.js and a
+  2.5D view is in progress (design spec „Renderer three.js“, spec index).
 - `packages/formats` (`@clove/formats`) — pure parsers/serializers, `Uint8Array → object`
   and back. Isomorphic: no `node:*`, no Bun API, no sharp.
 - `packages/core` (`@clove/core`) — mechanics-free building blocks: fixed-step loop, Q16.16
   (`fx.ts`), `Rng`, hash, `Replay`, `AssetStore`/`Manifest`, i18n, save file, key bindings,
   the `GameModule`/`GameHost` contract and the HTML screen descriptions (`shell/ui.ts`).
   No Pixi, no DOM, isomorphic like `formats`.
-- `packages/pixi-kit` — Pixi adapter (scaling, textures, xBR).
+- `packages/pixi-kit` — Pixi adapter (scaling, textures, xBR); DoveZ only, until `remove-pixi`.
+- `packages/three-kit` — three.js adapter (scaling, textures, xBR, sprite batch); DOVE.
 - `packages/audio` — audio bus, effects pool, module player, stream player.
 - `packages/game-dove` — DOVE: simulation in `src/sim` (Pixi-free), renderer, flow, replays.
 - `packages/game-dovez` — DoveZ: simulation in `src/sim`, campaign and screens in `src/game`,
@@ -59,8 +61,8 @@ Read it before implementing; if code and spec disagree, raise it — don't silen
 
 The replays are the complete regression net. Breaking these breaks them.
 
-1. **The simulation never sees Pixi or the browser.** No import of `pixi.js`, `@pixi/*`
-   or `@clove/pixi-kit`; no `window`, `document`, `performance`; no `Math.random`, no
+1. **The simulation never sees Pixi, three.js or the browser.** No import of `pixi.js`,
+   `@pixi/*`, `@clove/pixi-kit`, `three` or `@clove/three-kit`; no `window`, `document`, `performance`; no `Math.random`, no
    `Date.now`. Enforced twice: the oxlint override for `packages/*/src/sim/**`
    (`.oxlintrc.json`) and the grep in `tests/architecture.test.ts`. Neither is weakened.
 2. **DOVE computes in Q16.16 fixed point** in `Int32Array`s, sine/cosine from the table in
@@ -121,7 +123,8 @@ The replays are the complete regression net. Breaking these breaks them.
 
 ## Hard rules — budget and generated documents
 
-1. **Size budget** (`scripts/budget.ts`, CI job `smoke`): JS in total under 450 KB gzip,
+1. **Size budget** (`scripts/budget.ts`, CI job `smoke`): JS in total under 500 KB gzip
+   (450 KB again after `remove-pixi`; raised while PixiJS and three.js ship side by side),
    every single chunk under 120 KB gzip, `index.html` under 20 KB. Debug tools are loaded
    with a dynamic `import()` behind a URL option or kept out of the build.
 2. `docs/measurements/dovez-levels.md` is generated (`bun run levels:report`); CI fails
