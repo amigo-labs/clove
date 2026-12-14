@@ -6,9 +6,16 @@ import {
   type GameModule,
   type Replay,
 } from "@clove/core";
-import { SpriteBatch, TextureRegistry, createScreen } from "@clove/three-kit";
+import {
+  type Screen,
+  SpriteBatch,
+  TextureRegistry,
+  WebGL2Unavailable,
+  createScreen,
+} from "@clove/three-kit";
 import { DoveAudio } from "./audio/DoveAudio";
 import { Flow, type DebugStart, type FlowOptions } from "./flow/Flow";
+import { noGraphicsNotice } from "./flow/menus";
 import { FrameCache } from "./render/FrameCache";
 import { KeyEdges } from "./flow/input";
 import type { FlowEnv } from "./flow/screen";
@@ -61,6 +68,33 @@ function parseDebug(o: Options): DebugStart | undefined {
 }
 
 /**
+ * Ohne WebGL2: ein Hinweis statt des Spiels, danach zurück zum Launcher. Die Instanz
+ * hat nichts zu zeigen und nichts freizugeben.
+ */
+function withoutGraphics(host: GameHost): DoveInstance {
+  const closed = new AbortController();
+  void host.ui
+    .show(noGraphicsNotice(host.locale.toLowerCase().startsWith("de")), closed.signal)
+    .then((r) => {
+      if (r.id !== "aborted") host.exit();
+    });
+  return {
+    hud: () => null,
+    probe: () => Promise.resolve(null),
+    replay: () => ({
+      version: 1,
+      game: "dove",
+      level: "",
+      seed: 0,
+      ticks: 0,
+      input: [],
+      hashes: [],
+    }),
+    dispose: () => closed.abort(),
+  };
+}
+
+/**
  * DOVE als `GameModule`: NEO-ARTS-Logo, Titel mit Menü, Optionen,
  * Levelauswahl, Story-Intro, Get Ready, Spiel mit Pause, Continue,
  * Highscore, Abspann und Abschiedsbild (`docs/measurements/dove-flow.md`).
@@ -76,13 +110,19 @@ const dove: GameModule = {
   preload: ["core", "screens"],
   gamepad: DOVE_GAMEPAD,
   async boot(host: GameHost, options = {}): Promise<DoveInstance> {
-    const screen = createScreen({
-      canvas: host.canvas,
-      width: SCREEN_WIDTH,
-      height: SCREEN_HEIGHT,
-      scale: () => host.scaleMode?.() ?? "integer",
-      resolution: () => host.resolution?.() ?? "original",
-    });
+    let screen: Screen;
+    try {
+      screen = createScreen({
+        canvas: host.canvas,
+        width: SCREEN_WIDTH,
+        height: SCREEN_HEIGHT,
+        scale: () => host.scaleMode?.() ?? "integer",
+        resolution: () => host.resolution?.() ?? "original",
+      });
+    } catch (e) {
+      if (!(e instanceof WebGL2Unavailable)) throw e;
+      return withoutGraphics(host);
+    }
     const textures = new TextureRegistry(host.assets, screen.renderer);
     const batch = new SpriteBatch(SCREEN_WIDTH, SCREEN_HEIGHT, textures.white.texture);
     const stage = new Stage();

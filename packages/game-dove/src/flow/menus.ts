@@ -306,3 +306,33 @@ export function farewellNotice(german: boolean): UiNotice {
     until: { ms: 5000 },
   };
 }
+
+/**
+ * Erweiterung des Ports: Der Browser gibt keinen WebGL2-Kontext (alte Browser, Grafik
+ * abgeschaltet). Statt eines leeren Bildes dieser Hinweis; jede Taste führt zum Launcher.
+ */
+export function noGraphicsNotice(german: boolean): UiNotice {
+  return german
+    ? {
+        kind: "notice",
+        title: "DOVE startet nicht",
+        lines: [
+          "Dieser Browser bietet kein WebGL 2, das DOVE zum Zeichnen braucht.",
+          "Ein aktueller Browser mit eingeschalteter Hardwarebeschleunigung hilft.",
+        ],
+        prompt: "Eine Taste führt zurück",
+        until: "any",
+        back: "back",
+      }
+    : {
+        kind: "notice",
+        title: "DOVE cannot start",
+        lines: [
+          "This browser does not offer WebGL 2, which DOVE needs to draw.",
+          "A current browser with hardware acceleration turned on will help.",
+        ],
+        prompt: "Press any key to go back",
+        until: "any",
+        back: "back",
+      };
+}
