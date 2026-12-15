@@ -1,5 +1,11 @@
 import { fxFloor } from "@clove/core";
-import { type Frame, type SpriteBatch, SpriteLayer } from "@clove/three-kit";
+import {
+  DOVE_DEPTH,
+  depthScale,
+  type Frame,
+  type SpriteBatch,
+  SpriteLayer,
+} from "@clove/three-kit";
 import {
   BEAM_KINDS,
   BEAM_MAX,
@@ -47,7 +53,32 @@ const FIELD_LAYERS = [
   "explosions",
 ] as const;
 
-type LayerName = (typeof FIELD_LAYERS)[number] | "hud";
+type LayerName = (typeof FIELD_LAYERS)[number] | "hud" | "texts";
+
+/** 2,5D: Tiefe der hinteren Ebenen (Spielfeldpixel hinter der Spielfeldebene). */
+const DEPTH: Partial<Record<LayerName, number>> = {
+  background: -300,
+  starsBack: -300,
+  starsFront: -150,
+  deco: -60,
+};
+/** Die hinteren Ebenen, die tiefste zuerst gezeichnet. */
+const BACK_LAYERS = (Object.keys(DEPTH) as LayerName[]).toSorted((p, q) => DEPTH[p]! - DEPTH[q]!);
+
+/**
+ * 2,5D: Jedes Sprite der Spielfeldebene ist nach hinten extrudiert, als Schichten seiner
+ * Silhouette (Anzahl, Abstand in Spielfeldpixeln), die tiefste am dunkelsten.
+ */
+const SLICES = 8;
+const SLICE_DEPTH = 4;
+const SIDE_LIGHT = { near: 0.85, far: 0.4 };
+
+/** Was ein Bild zeichnet: Spielfeld (flach oder 2,5D) und HUD getrennt. */
+export interface Batches {
+  readonly field: SpriteBatch;
+  readonly hud: SpriteBatch;
+  readonly flat: boolean;
+}
 
 interface RendererOptions {
   /** Bewegungsarme Darstellung (Einstellung der Shell): kein Bildschirmwackeln. */
@@ -71,7 +102,11 @@ export class Renderer {
   /** Ebenen des Spielfelds in Zeichenreihenfolge, die Funken zuletzt. */
   private readonly fieldLayers: SpriteLayer[];
   private readonly hud = new SpriteLayer();
+  /** Texte im Spielfeld (Skripttexte, Scan-Meldungen): auf der Spielfeldebene. */
+  private readonly texts = new SpriteLayer();
   private readonly particles: Particles;
+  /** Ebene der Funken: in 2,5D ohne Extrusion. */
+  private readonly sparks: SpriteLayer;
   /** Verschiebung des Spielfelds beim Bildschirmwackeln. */
   private shakeX = 0;
   private shakeY = 0;
@@ -92,9 +127,11 @@ export class Renderer {
     this.landschaft = `image/landschaft${n}`;
     for (const name of FIELD_LAYERS) this.layers.set(name, new SpriteLayer());
     const particleLayer = new SpriteLayer();
+    this.sparks = particleLayer;
     this.particles = new Particles(particleLayer, frames.white);
     this.fieldLayers = [...this.layers.values(), particleLayer];
     this.layers.set("hud", this.hud);
+    this.layers.set("texts", this.texts);
   }
 
   /** Alle Bild-IDs, die dieser Renderer braucht. */
@@ -140,12 +177,15 @@ export class Renderer {
     this.layer(name).put(this.frames.white, x, y, tint, w, h, alpha);
   }
 
+  /** Ebene der Texte, die gerade geschrieben werden (HUD oder Spielfeld). */
+  private textLayer: LayerName = "hud";
+
   private text(s: string, x: number, y: number): void {
     let cx = x;
     for (const ch of s) {
       const g = glyph(ch);
       if (g) {
-        this.put("hud", this.tex("image/text", g[0], g[1], GLYPH_W, 12), cx, y);
+        this.put(this.textLayer, this.tex("image/text", g[0], g[1], GLYPH_W, 12), cx, y);
         cx += GLYPH_W;
       }
     }
@@ -185,14 +225,44 @@ export class Renderer {
     // HUD und Texte im Spielfeld; mit dem HTML-HUD zeigt beides die Shell
     if (!this.opts.modernHud()) {
       this.drawHud();
+      this.textLayer = "texts";
       this.drawFieldTexts();
+      this.textLayer = "hud";
     }
   }
 
-  /** Das zuletzt aufgebaute Bild in den Batch: Spielfeld (mit Wackeln), dann HUD. */
-  draw(batch: SpriteBatch): void {
-    for (const l of this.fieldLayers) batch.add(l, this.shakeX, this.shakeY);
-    batch.add(this.hud);
+  /**
+   * Das zuletzt aufgebaute Bild in die Batches. Flach: Spielfeld in der Reihenfolge des
+   * Originals. 2,5D: erst die hinteren Ebenen (in der Tiefe, vergrößert, damit sie das
+   * Bild in jeder Kameralage füllen), dann die Spielfeldebene.
+   */
+  draw(b: Batches): void {
+    const dx = this.shakeX;
+    const dy = this.shakeY;
+    if (b.flat) {
+      for (const l of this.fieldLayers) b.field.add(l, dx, dy);
+    } else {
+      // hintere Ebenen in der Tiefe, so vergrößert, dass sie genau wie flach erscheinen
+      const back = new Set(BACK_LAYERS.map((n) => this.layer(n)));
+      const cx = DOVE_DEPTH.width / 2;
+      const cy = DOVE_DEPTH.height / 2;
+      for (const name of BACK_LAYERS) {
+        const z = DEPTH[name]!;
+        b.field.add(this.layer(name), dx, dy, z, depthScale(DOVE_DEPTH, z), cx, cy);
+      }
+      // Spielfeldebene: erst die Schichten der Extrusion (hinten zuerst), dann die Vorderseiten;
+      // Funken bleiben Punkte
+      const front = this.fieldLayers.filter((l) => !back.has(l));
+      const solid = front.filter((l) => l !== this.sparks);
+      for (let k = SLICES; k >= 1; k--) {
+        const shade =
+          SIDE_LIGHT.far + ((SIDE_LIGHT.near - SIDE_LIGHT.far) * (SLICES - k)) / (SLICES - 1);
+        for (const l of solid) b.field.add(l, dx, dy, -k * SLICE_DEPTH, 1, cx, cy, shade);
+      }
+      for (const l of front) b.field.add(l, dx, dy);
+    }
+    b.field.add(this.texts);
+    b.hud.add(this.hud);
   }
 
   private drawBackground(): void {

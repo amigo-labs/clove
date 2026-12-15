@@ -1,5 +1,6 @@
 import type { GameHost } from "@clove/core";
-import type { SpriteBatch, TextureRegistry } from "@clove/three-kit";
+import type { TextureRegistry } from "@clove/three-kit";
+import type { Batches } from "../render/Renderer";
 import type { DoveAudio } from "../audio/DoveAudio";
 import type { VbRnd } from "../sim/VbRnd";
 import type { FrameCache } from "../render/FrameCache";
@@ -25,7 +26,7 @@ export interface FlowEnv {
  */
 export interface Screen<R> {
   /** Das zuletzt aufgebaute Bild in den Batch (auch ohne neuen Tick, z. B. nach einer Größenänderung). */
-  draw(batch: SpriteBatch): void;
+  draw(b: Batches): void;
   /** Bild-IDs, die vor dem ersten `update()` geladen sein müssen. */
   readonly images: readonly string[];
   update(): R | undefined;

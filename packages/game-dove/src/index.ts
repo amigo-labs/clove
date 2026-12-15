@@ -7,6 +7,8 @@ import {
   type Replay,
 } from "@clove/core";
 import {
+  DOVE_DEPTH,
+  PlayfieldView,
   type Screen,
   SpriteBatch,
   TextureRegistry,
@@ -124,7 +126,18 @@ const dove: GameModule = {
       return withoutGraphics(host);
     }
     const textures = new TextureRegistry(host.assets, screen.renderer);
-    const batch = new SpriteBatch(SCREEN_WIDTH, SCREEN_HEIGHT, textures.white.texture);
+    const field = new SpriteBatch(SCREEN_WIDTH, SCREEN_HEIGHT, textures.white.texture);
+    const hud = new SpriteBatch(SCREEN_WIDTH, SCREEN_HEIGHT, textures.white.texture);
+    // 2,5D (Vorgabe) oder flach (`view=flat`, Debug): das Spielfeld als Ebene im Raum
+    const flat = options["view"] === "flat";
+    const view = new PlayfieldView(DOVE_DEPTH, SCREEN_WIDTH, SCREEN_HEIGHT);
+    if (!flat) {
+      field.rounding = false;
+      // Spielfeldpixel → Welt: Ursprung Feldmitte, y nach oben
+      field.object.position.set(-DOVE_DEPTH.width / 2, DOVE_DEPTH.height / 2, 0);
+      field.object.scale.set(1, -1, 1);
+    }
+    const batches = { field, hud, flat };
     const stage = new Stage();
     const audio = host.audio
       ? await DoveAudio.create(host.audio, host.assets).catch((e: unknown) => {
@@ -169,10 +182,16 @@ const dove: GameModule = {
     // je Anzeigebild: fällige Ticks, und nur bei geändertem Bild neu zeichnen
     screen.renderer.setAnimationLoop(() => {
       if (!flow.frame()) return;
-      batch.begin();
-      stage.draw(batch);
-      batch.end();
-      screen.render(batch.scene, batch.camera);
+      field.begin();
+      hud.begin();
+      stage.draw(batches);
+      field.end();
+      hud.end();
+      if (flat) {
+        screen.render([field.scene, field.camera], [hud.scene, hud.camera]);
+        return;
+      }
+      screen.render([field.scene, view.camera], [hud.scene, hud.camera]);
     });
     flow.main().catch((e: unknown) => console.error("DOVE-Ablauf abgebrochen:", e));
 
@@ -203,7 +222,8 @@ const dove: GameModule = {
         flow.dispose();
         audio?.dispose();
         env.frames.clear();
-        batch.dispose();
+        field.dispose();
+        hud.dispose();
         textures.destroy();
         screen.destroy();
       },

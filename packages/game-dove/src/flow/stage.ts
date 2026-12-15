@@ -1,8 +1,8 @@
-import type { SpriteBatch } from "@clove/three-kit";
+import type { Batches } from "../render/Renderer";
 
 /** Etwas, das sein zuletzt aufgebautes Bild in den Batch schreibt. */
 export interface Drawable {
-  draw(batch: SpriteBatch): void;
+  draw(b: Batches): void;
 }
 
 /**
@@ -35,7 +35,7 @@ export class Stage {
     return was;
   }
 
-  draw(batch: SpriteBatch): void {
-    for (const item of this.items) item.draw(batch);
+  draw(b: Batches): void {
+    for (const item of this.items) item.draw(b);
   }
 }

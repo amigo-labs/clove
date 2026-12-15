@@ -1,6 +1,6 @@
-import { type SpriteBatch, WindowFocus } from "@clove/three-kit";
+import { WindowFocus } from "@clove/three-kit";
 import { DoveInput } from "../../input";
-import { Renderer } from "../../render/Renderer";
+import { type Batches, Renderer } from "../../render/Renderer";
 import { DEATH_END, DEATH_STEP, FIELD_H } from "../../sim/constants";
 import { step } from "../../sim/step";
 import type { World } from "../../sim/world";
@@ -119,8 +119,8 @@ export class GameScreen implements Screen<GameResult> {
     this.renderer.render();
   }
 
-  draw(batch: SpriteBatch): void {
-    this.renderer.draw(batch);
+  draw(b: Batches): void {
+    this.renderer.draw(b);
   }
 
   dispose(): void {
