@@ -19,7 +19,7 @@ export {
   sphereNormal,
   sphereShine,
 } from "./SpriteBatch";
-export { normalMap } from "./normals";
-export { type Frame, TextureRegistry } from "./TextureRegistry";
+export { inflatedNormalMap, normalMap } from "./normals";
+export { type Frame, type NormalStyle, TextureRegistry } from "./TextureRegistry";
 export { WindowFocus } from "./WindowFocus";
 export { DOVE_DEPTH, PlayfieldView, cameraDistance, depthScale, toWorld } from "./depth";

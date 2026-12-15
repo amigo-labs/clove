@@ -34,7 +34,7 @@ export const LIGHT_RANGE = 120;
  */
 export class SpriteLayer {
   /** Beleuchtet: Relief aus den Normalen des Bildes oder als Kugel (Schüsse, Extras). */
-  shape: "relief" | "sphere" = "relief";
+  shape: "relief" | "sphere" | "body" = "relief";
   count = 0;
   readonly frames: Frame[] = [];
   readonly x: number[] = [];
@@ -105,6 +105,10 @@ export const KEY_STRENGTH = 0.9;
 /** Glanzpunkt der Kugeln: Stärke und Schärfe. */
 export const SPHERE_SHINE = 0.8;
 export const SPHERE_SHARPNESS = 16;
+/** Körper (aufgeblasene Gegner): Verstärkung des Schlüssellichts und Glanz auf dem Rumpf. */
+export const BODY_KEY = 2.6;
+export const BODY_SHINE = 0.9;
+export const BODY_SHARPNESS = 8;
 
 /**
  * Normale einer Kugel über dem Rechteck eines Sprites (Lage 0…1, oben links 0,0), y nach
@@ -189,12 +193,20 @@ void main() {
     float rz = 2.0 * dot(normal, uKey) * normal.z - uKey.z;
     shine = ${SPHERE_SHINE.toFixed(2)} * pow(max(0.0, rz), ${SPHERE_SHARPNESS.toFixed(1)});
   }
-  float f = 1.0 + uKeyStrength * (dot(normal, uKey) - uKey.z) + shine;
+  float key = uKeyStrength;
+  if (vSphere == 2) {
+    // Körper (aufgeblasene Gegner): kräftigeres Licht und ein Glanz auf dem Rumpf
+    key *= ${BODY_KEY.toFixed(2)};
+    float rz = 2.0 * dot(normal, uKey) * normal.z - uKey.z;
+    shine = ${BODY_SHINE.toFixed(2)} * pow(max(0.0, rz), ${BODY_SHARPNESS.toFixed(1)});
+  }
+  float f = 1.0 + key * (dot(normal, uKey) - uKey.z) + shine;
   for (int i = 0; i < ${MAX_LIGHTS}; i++) {
     float d = distance(vPos, uLights[i].xy);
     f += uLights[i].z * max(0.0, 1.0 - d / ${LIGHT_RANGE.toFixed(1)});
   }
-  f = clamp(f, 0.5, 2.0);
+  // Körper dürfen tiefer in den Schatten fallen
+  f = clamp(f, vSphere == 2 ? 0.3 : 0.5, 2.0);
   // vormultipliziert: Farbe nie über der Deckkraft
   fragColor = vec4(min(c.rgb * f, vec3(c.a)), c.a) * vColor;
 }
@@ -436,7 +448,7 @@ export class SpriteBatch {
   ): void {
     if (this.quads + layer.count > this.capacity) this.grow(this.quads + layer.count);
     const { position, uv, color, tex, local } = this;
-    const sphere = layer.shape === "sphere" ? 1 : 0;
+    const sphere = layer.shape === "sphere" ? 1 : layer.shape === "body" ? 2 : 0;
     for (let i = 0; i < layer.count; i++) {
       const f = layer.frames[i]!;
       let slot = this.batchTextures.indexOf(f.texture);

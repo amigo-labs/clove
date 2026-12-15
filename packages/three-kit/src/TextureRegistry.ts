@@ -8,7 +8,7 @@ import {
   UnsignedByteType,
   type WebGLRenderer,
 } from "three";
-import { normalMap } from "./normals";
+import { inflatedNormalMap, normalMap } from "./normals";
 
 /**
  * Ausschnitt eines Bildes: Textur, Texturkoordinaten (oben links 0,0) und Größe
@@ -59,6 +59,8 @@ export class TextureRegistry {
   constructor(
     private readonly assets: AssetStore,
     private readonly gpu?: Pick<WebGLRenderer, "initTexture">,
+    /** Art der Normalen je Bild: Relief aus der Helligkeit (Vorgabe) oder aufgeblasen. */
+    private readonly normalStyle: (id: string) => NormalStyle = () => "relief",
   ) {
     const t = pixelTexture(
       new DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1, RGBAFormat, UnsignedByteType),
@@ -93,7 +95,7 @@ export class TextureRegistry {
           const texture = pixelTexture(new Texture(bitmap));
           this.gpu?.initTexture(texture);
           this.sources.set(id, texture);
-          const normals = normalsOf(bitmap);
+          const normals = normalsOf(bitmap, this.normalStyle(id));
           if (normals) {
             this.gpu?.initTexture(normals);
             this.normalMaps.set(texture, normals);
@@ -150,8 +152,11 @@ function release(t: Texture): void {
   (t.image as ImageBitmap | null)?.close?.();
 }
 
+/** Wie die Normalen eines Bildes entstehen: Relief (Helligkeit) oder aufgeblasen (Form). */
+export type NormalStyle = "relief" | "inflated";
+
 /** Normalen eines geladenen Bildes; ohne 2D-Canvas (Tests, alte Browser) keine. */
-function normalsOf(bitmap: ImageBitmap): Texture | undefined {
+function normalsOf(bitmap: ImageBitmap, style: NormalStyle): Texture | undefined {
   if (typeof OffscreenCanvas === "undefined") return undefined;
   const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
   const g = canvas.getContext("2d");
@@ -160,7 +165,9 @@ function normalsOf(bitmap: ImageBitmap): Texture | undefined {
   const { data } = g.getImageData(0, 0, bitmap.width, bitmap.height);
   return pixelTexture(
     new DataTexture(
-      normalMap(data, bitmap.width, bitmap.height),
+      style === "inflated"
+        ? inflatedNormalMap(data, bitmap.width, bitmap.height)
+        : normalMap(data, bitmap.width, bitmap.height),
       bitmap.width,
       bitmap.height,
       RGBAFormat,

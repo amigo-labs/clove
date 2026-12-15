@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { normalMap } from "../src/normals";
+import { inflatedNormalMap, normalMap } from "../src/normals";
 
 /** Bild `w`×`h`, in jedem Pixel `px(x, y)` als RGBA. */
 function image(w: number, h: number, px: (x: number, y: number) => number[]): Uint8Array {
@@ -46,5 +46,35 @@ describe("Normalen aus Sprites", () => {
     );
     expect(normalAt(n, 5, 2, 2)[1]!).toBeGreaterThan(0.3);
     expect(normalAt(n, 5, 2, 6)[1]!).toBeLessThan(-0.3);
+  });
+});
+
+describe("aufgeblasene Normalen (Gegner)", () => {
+  // eine undurchsichtige Scheibe mit Radius 12 in einem 32 × 32 großen Bild, einfarbig
+  const w = 32;
+  const disc = image(w, w, (x, y) =>
+    Math.hypot(x - 15.5, y - 15.5) <= 12 ? [128, 128, 128, 255] : [0, 0, 0, 0],
+  );
+  const n = inflatedNormalMap(disc, w, w, 8, 0);
+
+  test("in der Mitte zeigt die Normale zum Betrachter", () => {
+    const [x, y, z] = normalAt(n, w, 15, 15);
+    expect(Math.abs(x!)).toBeLessThan(0.1);
+    expect(Math.abs(y!)).toBeLessThan(0.1);
+    expect(z!).toBeGreaterThan(0.95);
+  });
+
+  test("zum Rand hin neigt sie sich nach außen, links nach links, oben nach oben", () => {
+    expect(normalAt(n, w, 5, 15)[0]!).toBeLessThan(-0.3);
+    expect(normalAt(n, w, 26, 15)[0]!).toBeGreaterThan(0.3);
+    expect(normalAt(n, w, 15, 5)[1]!).toBeGreaterThan(0.3);
+  });
+
+  test("die Rundung hängt an der Form, nicht an der Helligkeit", () => {
+    // ohne Relief-Anteil: ein dunkler und ein heller Körper gleicher Form sind gleich rund
+    const dark = image(w, w, (x, y) =>
+      Math.hypot(x - 15.5, y - 15.5) <= 12 ? [20, 20, 20, 255] : [0, 0, 0, 0],
+    );
+    expect([...inflatedNormalMap(dark, w, w, 8, 0)]).toEqual([...n]);
   });
 });
