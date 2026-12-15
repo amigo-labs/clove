@@ -93,12 +93,12 @@ documents that describe PixiJS as current.
 
 | AC    | Test | Status | Commit |
 | ----- | ---- | ------ | ------ |
-| AC-01 |      | open   |        |
-| AC-02 |      | open   |        |
-| AC-03 |      | open   |        |
-| AC-04 |      | open   |        |
-| AC-05 |      | open   |        |
-| AC-06 |      | open   |        |
+| AC-01 | `tests/architecture.test.ts` „ohne PixiJS im Repository“: „kein package.json nennt PixiJS“, „das Lockfile enthält kein PixiJS, packages/pixi-kit gibt es nicht“ (red before `bun install`, green after), „kein Modul unter packages, scripts oder tests importiert PixiJS“ | built  |        |
+| AC-02 | `scripts/budget.ts` fails on `pixi.js`, `PixiJS` or `@pixi/` in a built chunk (CI job `smoke`); `bun run smoke` „Smoke-Test bestanden“ | built  |        |
+| AC-03 | `bun run budget`: limit 450 KB, 306.5 KB gzip in total in 14 files, `index.html` 16.9 KB | built  |        |
+| AC-04 | `AGENTS.md` (stack, layout, rule 4, budget, gotcha), `README.md` (package table, display text), design spec (stack table, tree, `core` boundary, rendering rule, bundle, order, game ownership, display); comments of `frames.ts`, `perf-render.ts`, `budget.ts` | built  |        |
+| AC-05 | `tests/architecture.test.ts` „der Grep erkennt die Verstöße …“ (sample `import { Sprite } from "pixi.js"` → „Pixi-Import“); `.oxlintrc.json` override unchanged | built  |        |
+| AC-06 | `bun test` and `replays:cross` green, nothing under `test/replays/` changed; `bun run frames` (all 34 scenes): „Alle Bilder gleich.“ | built  |        |
 
 ## Decisions
 
