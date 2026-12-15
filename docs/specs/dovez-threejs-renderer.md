@@ -62,7 +62,9 @@ cut-scenes and the easter egg are HTML stages of the shell and do not draw in th
   PixiJS.
 - Changing the picture — because this step only swaps the renderer. The pictures stay equal
   within AC-02's tolerance, but their bytes, and so their hashes, change; `frames.json` gets
-  the new DoveZ hashes (they are stale anyway since an update of `playwright-core`).
+  the new DoveZ hashes (they are stale anyway since an update of `playwright-core`). The one
+  exception is a PixiJS quirk the swap removes: the water rows of the Atlantis scenes now
+  shift by the amounts the code gives (see `## Decisions`), not by stretched copies.
 - Restoring a lost WebGL context during a level — because the PixiJS renderer has none
   either; a separate feature.
 
@@ -72,9 +74,11 @@ cut-scenes and the easter egg are HTML stages of the shell and do not draw in th
       module of `packages/game-dovez/src` imports `pixi.js` or `@clove/pixi-kit`, and
       DoveZ's package lists neither as a dependency.
 - [ ] AC-02 (always, local: pinned Chromium): For each DoveZ scene of `bun run frames`, the
-      picture `frames --save` writes differs from the picture saved for the same scene at
-      the base commit in at most 0.5 % of its pixels by more than 8 of 255 in any colour
-      channel; pictures of different sizes count as a failure.
+      picture `frames --save` writes differs from the reference picture of the same scene
+      in at most 0.5 % of its pixels by more than 8 of 255 in any colour channel; pictures
+      of different sizes count as a failure. The reference is the picture saved at the base
+      commit; for the three Atlantis scenes (`dovez-atlantis`, `-int`, `-hd`) it is the
+      picture saved at the base commit with the copy fix of `## Decisions` applied.
 - [ ] AC-03 (always): DoveZ's golden level replays and death replays and their hashes
       (`packages/game-dovez/test/replays/levels.json`, `deaths.json`) are unchanged.
 - [ ] AC-04 (always): The built site passes `bun run budget` with the limits in force when
@@ -158,9 +162,27 @@ Base commit: `0b26b28` (its `frames --save` pictures and `perf:render` counts, t
   is the base commit with one fix applied, not its pictures as they were: under PixiJS the
   `Compositor` reused the sprites of `BltFast` copies and changed their texture frame in
   place, and PixiJS kept the old quad size, so the water rows were shifted by the wrong
-  amount. With fresh sprites per copy the PixiJS picture equals the three.js one within
-  0.002 %; the three.js renderer draws what the code describes. Every other scene is
-  compared with the base pictures unchanged.
+  amount (PixiJS 8.23: `Texture.updateUvs()` emits no `update`, and a `Sprite` only
+  follows `update` on dynamic textures, so the quad kept the size of its first frame).
+  With fresh sprites per copy the PixiJS picture equals the three.js one within 0.002 %;
+  the three.js renderer draws what the code describes, as `BltFast` copies 1:1. Every other
+  scene is compared with the base pictures unchanged. The fix applied to the base for the
+  reference pictures, in `packages/game-dovez/src/render/Compositor.ts` at `0b26b28`, in
+  `copy()`: replace
+
+  ```ts
+  let s = this.copies[i];
+  ```
+
+  with
+
+  ```ts
+  let s: Sprite | undefined;
+  ```
+
+  so that every rectangle gets a new `Sprite` with a new `Texture` of its own frame
+  (`git worktree add <dir> 0b26b28`, apply, `bun install`,
+  `bun run frames --only=dovez-atlantis --save=<dir>`).
 - 2026-12-15 (clarification): The level, the counting of draw calls and the checks of the
   canvas scenes outside levels are named; the hash rewrite is stated as a consequence of
   the renderer swap, not as an image change.
