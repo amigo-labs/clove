@@ -1,0 +1,139 @@
+---
+status: todo
+created: 2026-12-15
+size: L
+design: [Renderer three.js (M9), Rendering, Launcher shell, Optional modernizations — Display]
+games: [dovez]
+milestone: M9
+---
+
+# DoveZ on three.js (flat view)
+
+## Context
+
+Step 3 of the renderer migration (design spec, „Renderer three.js *(M9)*"; spec index,
+„Renderer migration"). DOVE already draws with three.js (`dove-threejs-renderer`) and shows
+its levels in 2.5D (`dove-25d-view`, `dove-25d-lighting`). DoveZ still draws with PixiJS
+through `@clove/pixi-kit`.
+
+This spec moves DoveZ to three.js **with the picture unchanged**, as `dove-threejs-renderer`
+did for DOVE: as long as the picture equals today's, every difference after the switch is
+a bug of the port, and `dovez-25d-view` starts on a renderer that is known to be correct.
+
+DoveZ's drawing is more involved than DOVE's: a backbuffer that is never cleared (veils of
+background 3 and of the beam and nova trails), capture and copy commands of the level
+environment between the layers (`sim/envDraw.ts`: water, escape, glow, thunderstorm, still
+frame), 64 × 64 render targets drawn stretched and bilinear (`blur`, `lens`), textured strip
+meshes, the mosaic transition and the logos and easter egg drawn in the canvas.
+
+## Definitions
+
+- **Base commit** — the parent of the first commit that implements this spec, named by its
+  hash in `## Evidence`; its `frames --save` pictures and `perf:render` counts are the
+  reference.
+- **Level is shown** — as in `dove-threejs-renderer`, for a DoveZ level.
+- **Leaving DoveZ** — the route changes from DoveZ to the launcher or to DOVE.
+
+## Scope
+
+### In scope
+
+- Everything DoveZ draws into its canvas from `boot()` on, drawn with three.js: levels with
+  the backbuffer, the environment commands, render targets and strip meshes; the mosaic;
+  the logos and the easter egg.
+- The display settings that act on DoveZ's canvas: scale mode, render resolution
+  (`original`, `xbr`, `hd`, with the render targets following the resolution and `blur`
+  and `lens` staying 64 × 64), HUD mode, the logical size attributes.
+- Pins, the draw probe, the WebGL2 note and the release of the WebGL context, as for DOVE.
+
+### Out of scope
+
+- Any 2.5D effect — because it is `dovez-25d-view`.
+- Removing PixiJS and `@clove/pixi-kit` — because that is `remove-pixi`, the next step;
+  after this spec nothing should use them any more.
+- DoveZ's debug views (asset and level viewer) — because they draw with the DOM, not with
+  PixiJS.
+- Refreshing the DoveZ hashes in `frames.json` for their own sake — because they are stale
+  since an update of `playwright-core`; this spec rewrites them as part of its intended
+  image change.
+
+## Acceptance criteria
+
+- [ ] AC-01 (always): DoveZ draws its canvas with three.js and does not depend on PixiJS: no
+      module of `packages/game-dovez/src` imports `pixi.js` or `@clove/pixi-kit`, and
+      DoveZ's package lists neither as a dependency.
+- [ ] AC-02 (always, local: pinned Chromium): For each DoveZ scene of `bun run frames`, the
+      picture `frames --save` writes differs from the picture saved for the same scene at
+      the base commit in at most 0.5 % of its pixels by more than 8 of 255 in any colour
+      channel; pictures of different sizes count as a failure.
+- [ ] AC-03 (always): DoveZ's golden level replays and death replays and their hashes
+      (`packages/game-dovez/test/replays/levels.json`, `deaths.json`) are unchanged.
+- [ ] AC-04 (always): The built site passes `bun run budget` with the limits in force when
+      this spec is built (120 KB gzip per file, 500 KB gzip in total).
+- [ ] AC-05 (always, local: pinned Chromium): In every DoveZ scene of `bun run perf:render`,
+      run with the default resolution, with `--resolution=xbr` and with `--resolution=hd`,
+      the draw calls per drawn frame are at most those measured at the base commit on the
+      same machine, plus one where the base used a separate copy pass that three.js does as
+      a draw.
+- [ ] AC-06 (event): When the player leaves DoveZ, then the WebGL context of DoveZ's canvas
+      is lost, and when DoveZ is opened again afterwards, five times in a row, its level is
+      shown each time.
+- [ ] AC-07 (error): If DoveZ cannot create a WebGL2 context on its canvas, then opening
+      DoveZ shows a note in the player's language (German, English or Russian) that the
+      browser does not support the needed graphics, and the player gets back to the
+      launcher from it.
+- [ ] AC-08 (state): While pin mode is on, a pin taken in a DoveZ level holds a canvas
+      picture with more than one colour.
+- [ ] AC-09 (event): When DoveZ is started offline after its game data was installed, then
+      its main menu and a level are shown as today.
+
+## Technical notes
+
+- The backbuffer stays a render target that is never cleared; three.js renders into it with
+  `autoClear` off, then presents it like `@clove/three-kit`'s screen presents DOVE's frame.
+- The strip meshes become `BufferGeometry` with the same vertex order; blend modes map to
+  three.js custom blending one to one.
+- `@clove/three-kit` gets what both games need (render targets that follow the resolution);
+  what only DoveZ needs stays in DoveZ.
+
+## Edge cases
+
+| Scenario | Expected behavior |
+| -------- | ----------------- |
+| A level with background 3 (veil, no clear) runs for minutes | The veil builds up as with PixiJS; nothing is cleared between frames |
+| Resolution changes during a level | The backbuffer, still frame and copy target follow the new resolution as today; `blur` and `lens` stay 64 × 64 |
+| Two players | Both ships, HUDs and pointers as today |
+| The mosaic transition between screens | Same steps and timing as today |
+| The player switches DoveZ → DOVE → DoveZ | Each game gets its own canvas and context; neither leaves GPU resources behind |
+
+## Assumptions
+
+| Assumption | Reason | Risk |
+| ---------- | ------ | ---- |
+| three.js reproduces PixiJS's bilinear sampling of the 64 × 64 targets within the tolerance of AC-02 | Both sample with the GPU's linear filter at the same texel centres | Visible differences in blur scenes; then the shader samples by hand |
+| DoveZ's chunk stays under 120 KB gzip with three.js instead of PixiJS | PixiJS (shared now with nothing) leaves DoveZ's chunk; three.js is already in its own chunks | Measured in the first build step |
+
+## Open questions
+
+<!-- One bullet per open question; empty means: everything settled, spec-build may start -->
+
+## Evidence
+
+Base commit: —
+
+| AC    | Test | Status | Commit |
+| ----- | ---- | ------ | ------ |
+| AC-01 |      | open   |        |
+| AC-02 |      | open   |        |
+| AC-03 |      | open   |        |
+| AC-04 |      | open   |        |
+| AC-05 |      | open   |        |
+| AC-06 |      | open   |        |
+| AC-07 |      | open   |        |
+| AC-08 |      | open   |        |
+| AC-09 |      | open   |        |
+
+## Decisions
+
+- 2026-12-15: Same net as `dove-threejs-renderer`: picture equal within 0.5 % / 8 of 255,
+  draw calls per drawn frame, replays and level hashes unchanged.
