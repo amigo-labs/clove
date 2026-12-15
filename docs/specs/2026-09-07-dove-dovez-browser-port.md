@@ -488,9 +488,11 @@ Decided by the owner on 2026-12-14: **three.js replaces PixiJS** in both games, 
 games are shown as a **2.5D world**. Revised the same day after the first prototype
 (a tilted, following camera „looks like looking at a wall at an angle"): **the perspective
 stays identical** — a straight, fixed camera shows the playfield exactly where the flat
-view shows it — and **the world gets depth**: the sprites of the playfield are extruded
-backwards from the original bitmaps, so their sides show away from the picture centre;
-background layers lie deeper; light and shadow come on top. There are no 3D models; all
+view shows it — and **the world gets depth**: the borders of the playfield (landscape
+objects and walls) are extruded backwards from the original bitmaps, so their sides show
+away from the playfield centre; shots and collectibles are lit as spheres; background
+layers lie deeper; light and shadow come on top (owner, 2026-12-15: „only the borders should
+have depth, shots should be spheres, the collectibles spheres too"). There are no 3D models; all
 depth is built from the original sprites at runtime, `assets/**` is unchanged.
 
 - **What stays 1:1:** simulation, rules, assets, sounds, the bitmap-font rule for
@@ -499,7 +501,8 @@ depth is built from the original sprites at runtime, `assets/**` is unchanged.
   hashes do not move. `sim/**` must not import `three` (same rule as for Pixi).
 - **What no longer is:** the picture. 2.5D is the only view for players — this is not an
   „optional modernization" that can be turned off. A **flat orthographic camera** remains
-  as a debug URL option (loaded on demand like the other debug tools) for the comparison
+  as a debug URL option (`view=flat`, a few lines in the game, not a separate module) for
+  the comparison
   with frames of the original (`original-reference-frames`) and for verification pins.
 - **Quality:** a setting „Graphics: Auto | Low | High"; Auto picks Low when the shell
   detects software rendering. Low draws the plain picture, without lighting, shadows and

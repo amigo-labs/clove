@@ -20,8 +20,8 @@ A first prototype of this spec tilted the camera by 6° and let it follow the sh
 owner rejected it on 2026-12-14: it „looks like looking at a wall at an angle"; „the
 perspective should be identical, but the world should get depth". This revision follows
 that: the camera stays exactly where the flat view puts it, and depth comes from the world
-itself — the sprites of the playfield are extruded backwards, so that away from the centre
-of the playfield their sides show, and the background layers lie deeper (where the
+itself — the borders of the playfield (landscape objects and walls) are extruded
+backwards, so that away from the centre of the playfield their sides show, and the background layers lie deeper (where the
 shadows of `dove-25d-lighting` will fall), yet appear unchanged. Light, shadow and
 the „Graphics" quality setting follow in `dove-25d-lighting`, on top of this.
 
@@ -45,7 +45,10 @@ extruded sides.
 - **Background layers** — the background picture or the starfield (both star groups) and
   the decoration sprites (`deco`).
 - **Flat view** — the orthographic view of `dove-threejs-renderer`.
-- **Extruded sides** — copies of a playfield sprite's silhouette behind its face, 8 of
+- **Border sprites** — the landscape objects and the wall tiles (`objects`, `tiles`): the
+  only playfield sprites with depth (owner, 2026-12-15: „only the borders should have
+  depth").
+- **Extruded sides** — copies of a border sprite's silhouette behind its face, 8 of
   them, 4 playfield pixels apart (32 deep), darker the deeper (85 % down to 40 % of the
   sprite's colour); seen through the camera of the flat view's framing (vertical field of
   view 30°), they show beside the face on the side towards the playfield centre
@@ -81,12 +84,14 @@ extruded sides.
       the logical picture as in the flat view (within 0.01 pixel), and so is every point of
       the background layers; so the fronts of the playfield sprites, the stars and the
       background picture stand exactly where the flat view draws them.
-- [ ] AC-02 (state): While the graphics quality is not Low, every playfield sprite has
+- [ ] AC-02 (state): While the graphics quality is not Low, every border sprite has
       extruded sides as defined: a point 32 playfield pixels behind a sprite at the left or
       right edge of the playfield is drawn at least 5 pixels nearer the playfield centre
       than the sprite's face, and the sides are drawn behind all faces of the playfield
       plane and in front of all background layers.
-- [ ] AC-03 (always): Sparks and the texts in the field have no extruded sides.
+- [ ] AC-03 (always): No other playfield sprite has extruded sides: ship, flame, extras,
+      meteors, enemies, boss, shots of both sides, laser, options, beam, explosions, bands,
+      wind streaks, sparks and the texts in the field stay flat on the playfield plane.
 - [ ] AC-04 (event): When the player points at a position of the logical picture, then the
       pointer target the game receives is the same as in the flat view.
 - [ ] AC-05 (option, local: pinned Chromium): Where the URL option `view=flat` is set, DOVE
@@ -155,11 +160,11 @@ Reference commit: `d324c23` (its pictures: `frames --save` of the identical DOVE
 | AC    | Test | Status | Commit |
 | ----- | ---- | ------ | ------ |
 | AC-01 | `packages/three-kit/test/depth.test.ts` „jeder Punkt der Spielfeldebene liegt auf demselben Bildpunkt wie flach“, „hintere Ebenen erscheinen … unverändert“ (red before: the old camera API) | built  |        |
-| AC-02 | `depth.test.ts` „dahinter liegende Punkte rücken zur Bildmitte“ (≥ 5 px at the edges) and `packages/game-dove/test/view25d.test.ts` „8 Schichten je Sprite-Ebene, hinten zuerst und dunkler, die Vorderseiten zuletzt“, „hintere Ebenen zuerst …“ | built  |        |
-| AC-03 | `view25d.test.ts` „Funken und Texte im Feld bekommen keine Seiten“ | built  |        |
+| AC-02 |      | open   |        |
+| AC-03 |      | open   |        |
 | AC-04 | follows from AC-01 (the plane is drawn as in the flat view); `GameScreen` hands `host.pointer` to the input unchanged, as before | built  |        |
 | AC-05 | `frames --only=dove- --save` now vs. the reference pictures, `frames-compare.ts --suffix=-flat`: all 9 scenes 0.000 % | built  |        |
-| AC-06 | `frames-compare.ts <now> <now> --suffix=-flat --min=1 --max=100`: 3.0 % (dove-11) to 6.2 % (dove-1-hd) per scene | built  |        |
+| AC-06 |      | open   |        |
 | AC-07 | `frames-compare.ts --only=dove-1-hud --suffix=-flat --bottom=0.14`: 0.000 % | built  |        |
 | AC-08 | `bun test packages/game-dove` (golden replays), 488 pass; nothing under `test/replays/` changed | built  |        |
 | AC-09 | `bun run build && bun run budget`: 484.7 KB gzip, every file under 120 KB | built  |        |
@@ -181,3 +186,8 @@ Reference commit: `d324c23` (its pictures: `frames --save` of the identical DOVE
   picture show the playfield pixel under it, as in the flat view.
 - 2026-12-14: The „Graphics" quality setting lives in `dove-25d-lighting`; Low there also
   switches the extruded sides off.
+- 2026-12-15 (revision): Only the border sprites (landscape objects and wall tiles) have
+  extruded sides; ship, enemies, shots, extras and the rest stay flat (owner: „only the
+  borders should have depth, shots should be spheres, the collectibles spheres too"; the
+  spheres are lighting and belong to `dove-25d-lighting`). AC-02, AC-03 and AC-06 reworded
+  and reopened.

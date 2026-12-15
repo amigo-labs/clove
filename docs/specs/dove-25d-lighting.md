@@ -28,6 +28,9 @@ from the original sprites at runtime. `assets/**` is not touched.
 - **Light sources** — a fixed key light from the upper left of the screen for the whole
   level; a point light at each of the 8 newest explosions while they last; one more point
   light at the ship's beam while it is charged (it never takes an explosion's place).
+- **Spheres** — the shots of both sides and the extras (collectibles): lit as if each were
+  a ball filling its sprite's rectangle, with a highlight of the key light (owner,
+  2026-12-15).
 - **Shadow** — a dark, semi-transparent copy of the silhouette of every playfield sprite on
   a shadow plane 40 playfield pixels behind the playfield plane (behind the deepest
   extruded side at 32, in front of the decoration at 60), offset away from the key light
@@ -68,6 +71,10 @@ from the original sprites at runtime. `assets/**` is not touched.
       shadow on the background as defined; the shadow does not cover any playfield sprite
       or its extruded sides.
 - ~~AC-04 (state): extruded sprites~~ dropped: moved to `dove-25d-view` (AC-02, AC-03), where the revised view gets its depth from them.
+- [ ] AC-13 (state): While the graphics quality is High, the shots of both sides and the
+      extras are lit as spheres: of two pixels at the same distance from a sprite's centre,
+      the one towards the key light (upper left) is drawn brighter than the one away from
+      it, and the brightest pixel lies in the quarter towards the key light (a highlight).
 - [ ] AC-05 (state): While the graphics quality is Low, DOVE draws its levels without
       lighting, shadows and extruded sides; the picture then equals the flat view's within
       the tolerance of `dove-25d-view` AC-05 (0.5 % of the pixels by more than 8/255).
@@ -142,6 +149,7 @@ from the original sprites at runtime. `assets/**` is not touched.
 | AC-10 |      | open   |        |
 | AC-11 |      | open   |        |
 | AC-12 |      | open   |        |
+| AC-13 |      | open   |        |
 
 ## Decisions
 
@@ -150,3 +158,5 @@ from the original sprites at runtime. `assets/**` is not touched.
 - 2026-12-14 (revision): Follows the revised `dove-25d-view` (identical perspective, depth
   from extruded sprites): extrusion moved there (AC-04 dropped), Low also switches the
   extruded sides off (AC-05), reduced motion no longer refers to a following camera.
+- 2026-12-15 (revision): Shots of both sides and the extras are lit as spheres (owner);
+  AC-13 added.
