@@ -3,8 +3,8 @@
  * misst in Chromium (WebGL über SwiftShader) feste Szenen beider Spiele bei
  * Dauerfeuer. Je Szene: Zeit in den `requestAnimationFrame`-Callbacks (p50, p99,
  * max), davon Simulation und Szenenaufbau (`probeStart`/`probeEnd` in
- * `@clove/pixi-kit`), und je Frame geräteunabhängig: Draw-Calls, Wechsel des
- * Render-Ziels, Bildschirm-Renders (Clear auf dem Standard-Framebuffer),
+ * `@clove/three-kit` bzw. `@clove/pixi-kit`), und je Frame geräteunabhängig:
+ * Draw-Calls, Wechsel des Render-Ziels, Bildschirm-Renders (Clear auf dem Standard-Framebuffer),
  * GPU-Kopien, Textur- und Buffer-Uploads, Rücklesungen und JS-Allokationen.
  * SwiftShader rechnet auf der CPU: Zeiten nur relativ vergleichen, optimiert
  * wird auf die Zählwerte.
