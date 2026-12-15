@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { Vector3 } from "three";
 import { inflatedNormalMap, normalMap } from "../src/normals";
+import { shapeFactor } from "../src/SpriteBatch";
 
 /** Bild `w`×`h`, in jedem Pixel `px(x, y)` als RGBA. */
 function image(w: number, h: number, px: (x: number, y: number) => number[]): Uint8Array {
@@ -76,5 +78,42 @@ describe("aufgeblasene Normalen (Gegner)", () => {
       Math.hypot(x - 15.5, y - 15.5) <= 12 ? [20, 20, 20, 255] : [0, 0, 0, 0],
     );
     expect([...inflatedNormalMap(dark, w, w, 8, 0)]).toEqual([...n]);
+  });
+});
+
+describe("aufgeblasene Gegner im Körperlicht (dove-inflated-enemies)", () => {
+  // ein einfarbiger Körper, 48 Pixel breit (breiter als zweimal das 14-Pixel-Profil), Vorgaben
+  const w = 64;
+  const c = 31.5;
+  const body = image(w, w, (x, y) =>
+    Math.hypot(x - c, y - c) <= 24 ? [140, 140, 140, 255] : [0, 0, 0, 0],
+  );
+  const n = inflatedNormalMap(body, w, w);
+  const key = new Vector3(-0.45, 0.55, 0.7).normalize();
+  const lit = (x: number, y: number) => {
+    const [nx, ny, nz] = normalAt(n, w, x, y) as [number, number, number];
+    return shapeFactor("body", { x: nx, y: ny, z: nz }, key, [], { x, y });
+  };
+
+  test("oben links am Rand heller als unten rechts am Rand, dort bis 30 % dunkel", () => {
+    // je 4 Pixel innerhalb des Randes, auf der Diagonale
+    const d = Math.round(24 / Math.SQRT2) - 4;
+    const upperLeft = lit(Math.round(c - d), Math.round(c - d));
+    const lowerRight = lit(Math.round(c + d), Math.round(c + d));
+    expect(upperLeft).toBeGreaterThan(1);
+    expect(upperLeft).toBeGreaterThan(lowerRight);
+    expect(lowerRight).toBeCloseTo(0.3);
+  });
+
+  test("innen, mehr als 14 Pixel vom Rand, zeigt die Fläche zum Betrachter", () => {
+    for (const [x, y] of [
+      [31, 31],
+      [35, 28],
+      [28, 36],
+    ] as const) {
+      const [nx, ny, nz] = normalAt(n, w, x, y);
+      expect(Math.hypot(nx!, ny!)).toBeLessThan(0.1);
+      expect(nz!).toBeGreaterThan(0.95);
+    }
   });
 });
