@@ -1,5 +1,5 @@
 ---
-status: todo
+status: implemented
 created: 2026-12-14
 size: L
 design: [Renderer three.js (M9), Optional modernizations — Display, Launcher shell, Rendering]
@@ -81,34 +81,34 @@ extruded sides.
 
 ## Acceptance criteria
 
-- [ ] AC-01 (always): Every point of the playfield plane is drawn at the same position of
+- [x] AC-01 (always): Every point of the playfield plane is drawn at the same position of
       the logical picture as in the flat view (within 0.01 pixel), and so is every point of
       the background layers; so the fronts of the playfield sprites, the stars and the
       background picture stand exactly where the flat view draws them.
-- [ ] AC-02 (state): While the graphics quality is not Low, every border sprite has
+- [x] AC-02 (state): While the graphics quality is not Low, every border sprite has
       extruded sides as defined: a point 32 playfield pixels behind a sprite at the left or
       right edge of the playfield is drawn at least 5 pixels nearer the playfield centre
       than the sprite's face, and the sides are drawn behind all faces of the playfield
       plane and in front of all background layers.
-- [ ] AC-03 (always): No other playfield sprite has extruded sides: ship, flame, extras,
+- [x] AC-03 (always): No other playfield sprite has extruded sides: ship, flame, extras,
       meteors, enemies, boss, shots of both sides, laser, options, beam, explosions, bands,
       wind streaks, sparks and the texts in the field stay flat on the playfield plane.
-- [ ] AC-04 (event): When the player points at a position of the logical picture, then the
+- [x] AC-04 (event): When the player points at a position of the logical picture, then the
       pointer target the game receives is the same as in the flat view.
-- [ ] AC-05 (option, local: pinned Chromium): Where the URL option `view=flat` is set, DOVE
+- [x] AC-05 (option, local: pinned Chromium): Where the URL option `view=flat` is set, DOVE
       draws the flat view: the `frames --save` pictures of the DOVE scenes run with
       `view=flat` differ from those of the reference commit in at most 0.5 % of the pixels
       by more than 8/255.
-- [ ] AC-06 (state, local: pinned Chromium): While the graphics quality is not Low and
+- [x] AC-06 (state, local: pinned Chromium): While the graphics quality is not Low and
       `view=flat` is not set, every DOVE scene of `frames` differs from the same scene with
       `view=flat` in at least 1 % of the pixels (the extruded sides are visible).
-- [ ] AC-07 (always, local: pinned Chromium): The original HUD (setting „HUD: original") is
+- [x] AC-07 (always, local: pinned Chromium): The original HUD (setting „HUD: original") is
       the same in both views: in the `frames` scene with the original HUD, the bottom 14 %
       of the picture differs between the views in at most 0.5 % of its pixels.
-- [ ] AC-08 (always): DOVE's golden replays and their hashes are unchanged.
-- [ ] AC-09 (always): The built site passes `bun run budget` with the limits in force when
+- [x] AC-08 (always): DOVE's golden replays and their hashes are unchanged.
+- [x] AC-09 (always): The built site passes `bun run budget` with the limits in force when
       this spec is built (120 KB gzip per file, 500 KB gzip in total).
-- [ ] AC-10 (always, local: pinned Chromium): The extruded sides cost at most one draw call:
+- [x] AC-10 (always, local: pinned Chromium): The extruded sides cost at most one draw call:
       in every DOVE scene of `bun run perf:render` at the default resolution with graphics
       quality High, the draw calls per drawn frame are at most one more than with
       `view=flat`.
@@ -154,22 +154,35 @@ extruded sides.
 
 <!-- One bullet per open question; empty means: everything settled, spec-build may start -->
 
+## Summary
+
+> Completed: 2026-12-15
+
+- DOVE's levels are drawn through a straight perspective camera that keeps every point of the
+  playfield plane on its flat-view pixel; background picture, stars and decoration lie
+  deeper and are scaled so they appear unchanged.
+- Only the borders (landscape objects and wall tiles) are extruded: 8 darker copies 4 to 32
+  pixels behind the face, showing towards the playfield centre; everything else stays flat.
+- `view=flat` keeps the flat view for debugging and pins (pixel-identical to the reference
+  commit); `frames` guards both views, pin re-shoots keep the view.
+- No change to the simulation, the pointer target, the draw calls or the budget.
+
 ## Evidence
 
 Reference commit: `d324c23` (its pictures: `frames --save` of the identical DOVE code at `2a26f54`, taken by its `spec-check`)
 
 | AC    | Test | Status | Commit |
 | ----- | ---- | ------ | ------ |
-| AC-01 | `packages/three-kit/test/depth.test.ts` „jeder Punkt der Spielfeldebene liegt auf demselben Bildpunkt wie flach“, „hintere Ebenen erscheinen … unverändert“ (red before: the old camera API); `packages/game-dove/test/view25d.test.ts` „hintere Ebenen zuerst, in der Tiefe und so vergrößert, dass sie gleich erscheinen“ (the four background layers by name, scale = `depthScale(z)` about the playfield centre (320, 205), corners land on the flat position through `PlayfieldView.toPicture` within 0.01 px) | built  |        |
-| AC-02 | `packages/three-kit/test/depth.test.ts` „dahinter liegende Punkte rücken zur Bildmitte“; `packages/game-dove/test/view25d.test.ts` „Seiten haben nur die Begrenzungen: Landschaftsobjekte und Wände“ (the layers `objects` and `tiles` by name, each at z −32…−4), „8 Schichten je Sprite-Ebene, hinten zuerst und dunkler …“ (sides after the background layers, faces last) | built  |        |
-| AC-03 | `view25d.test.ts` „Seiten haben nur die Begrenzungen …“ (no other layer has sides), „alle übrigen Spielfeld-Sprites, Funken und Texte liegen flach auf der Spielfeldebene“ (each named layer, the sparks and the texts drawn once in colour, at z 0, scale 1) | built  |        |
-| AC-04 | `view25d.test.ts` „das Ziel ist der Spielfeldpunkt unter dem Zeiger, wie in der flachen Ansicht“ (through `DoveInput`, back through `PlayfieldView.toPicture`, < 0.01 px) | built  |        |
-| AC-05 | `frames --only=dove- --save` now vs. the reference pictures, `frames-compare.ts --suffix=-flat`: all 9 scenes 0.000 % | built  |        |
-| AC-06 | `frames-compare.ts` 2.5D (Graphics High) vs. `-flat` per scene: 11.6 % (dove-11) to 20.7 % (dove-1-hd) — sides of the borders plus the lighting of `dove-25d-lighting` and `dove-inflated-enemies` | built  |        |
-| AC-07 | `frames-compare.ts --only=dove-1-hud --suffix=-flat --bottom=0.14`: 0.000 % | built  |        |
-| AC-08 | `bun test packages/game-dove` (golden replays), 488 pass; nothing under `test/replays/` changed | built  |        |
-| AC-09 | `bun run build && bun run budget`: 487.4 KB gzip, every file under 120 KB (largest 118.9 KB) | built  |        |
-| AC-10 | `perf:render --only=dove-` (Graphics High) at `47d05c9` vs. the reference measurement (flat, same machine): draws per drawn frame 2.0 / 2.0 / 2.0 against 2 / 2 / 2 | built  |        |
+| AC-01 | `packages/three-kit/test/depth.test.ts` „jeder Punkt der Spielfeldebene liegt auf demselben Bildpunkt wie flach“, „hintere Ebenen erscheinen … unverändert“ (red before: the old camera API); `packages/game-dove/test/view25d.test.ts` „hintere Ebenen zuerst, in der Tiefe und so vergrößert, dass sie gleich erscheinen“ (the four background layers by name, scale = `depthScale(z)` about the playfield centre (320, 205), corners land on the flat position through `PlayfieldView.toPicture` within 0.01 px); spec-check 2026-12-15: all named tests passed at `f6a70bc` | verified | 78aa033 |
+| AC-02 | `packages/three-kit/test/depth.test.ts` „dahinter liegende Punkte rücken zur Bildmitte“; `packages/game-dove/test/view25d.test.ts` „Seiten haben nur die Begrenzungen: Landschaftsobjekte und Wände“ (the layers `objects` and `tiles` by name, each at z −32…−4), „8 Schichten je Sprite-Ebene, hinten zuerst und dunkler …“ (sides after the background layers, faces last); spec-check 2026-12-15: passed at `f6a70bc` | verified | 78aa033 |
+| AC-03 | `view25d.test.ts` „Seiten haben nur die Begrenzungen …“ (no other layer has sides), „alle übrigen Spielfeld-Sprites, Funken und Texte liegen flach auf der Spielfeldebene“ (each named layer, the sparks and the texts drawn once in colour, at z 0, scale 1); spec-check 2026-12-15: passed at `f6a70bc` | verified | 864d937 |
+| AC-04 | `view25d.test.ts` „das Ziel ist der Spielfeldpunkt unter dem Zeiger, wie in der flachen Ansicht“ (through `DoveInput`, back through `PlayfieldView.toPicture`, < 0.01 px); spec-check 2026-12-15: passed at `f6a70bc` | verified | 864d937 |
+| AC-05 | `frames --only=dove- --save` now vs. the reference pictures, `frames-compare.ts --suffix=-flat`: all 9 scenes 0.000 %; spec-check 2026-12-15: `bun run frames --only=dove-` at `0b26b28` (renderer unchanged to `f6a70bc`): all 20 hashes equal `frames.json`, every `-flat` hash equals the `dove-*` hash of `d324c23` | verified | 4b41c1e |
+| AC-06 | `frames-compare.ts` 2.5D (Graphics High) vs. `-flat` per scene: 11.6 % (dove-11) to 20.7 % (dove-1-hd) — sides of the borders plus the lighting of `dove-25d-lighting` and `dove-inflated-enemies`; spec-check 2026-12-15: re-measured on the `0b26b28` pictures, 11.579 % to 20.699 % | verified | 8addcf4 |
+| AC-07 | `frames-compare.ts --only=dove-1-hud --suffix=-flat --bottom=0.14`: 0.000 %; spec-check 2026-12-15: re-measured, 0.000 % | verified | 8addcf4 |
+| AC-08 | `bun test packages/game-dove` (golden replays), 488 pass; nothing under `test/replays/` changed; spec-check 2026-12-15: `replay.test.ts` „reproduziert jeden Kontroll-Hash bit-identisch“ and `bun run replays:cross` green at `f6a70bc` | verified | a8b1011 |
+| AC-09 | `bun run build && bun run budget`: 487.4 KB gzip, every file under 120 KB (largest 118.9 KB); spec-check 2026-12-15: gate `budget` green at `f6a70bc`, 487.4 KB | verified | a8b1011 |
+| AC-10 | `perf:render --only=dove-` (Graphics High) at `47d05c9` vs. the reference measurement (flat, same machine): draws per drawn frame 2.0 / 2.0 / 2.0 against 2 / 2 / 2; spec-check 2026-12-15: re-measured at `0b26b28`, 2.000 draws per drawn frame in all three scenes | verified | a8b1011 |
 | AC-11 | —    | dropped |        |
 
 ## Decisions
