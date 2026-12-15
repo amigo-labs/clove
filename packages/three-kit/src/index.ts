@@ -10,3 +10,4 @@ export { RectCache } from "./RectCache";
 export { MAX_TEXTURES, SpriteBatch, SpriteLayer } from "./SpriteBatch";
 export { type Frame, TextureRegistry } from "./TextureRegistry";
 export { WindowFocus } from "./WindowFocus";
+export { DOVE_DEPTH, PlayfieldView, cameraDistance, depthScale, toWorld } from "./depth";

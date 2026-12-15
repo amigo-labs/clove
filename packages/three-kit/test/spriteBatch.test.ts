@@ -113,4 +113,19 @@ describe("SpriteBatch", () => {
     expect(pos.getX(2999 * 4)).toBe(2999);
     expect(batch.drawCalls).toBe(1);
   });
+
+  test("Tiefe, Vergrößerung um einen Mittelpunkt und Helligkeit je Ebene", () => {
+    const batch = new SpriteBatch(640, 480, white);
+    const layer = new SpriteLayer();
+    layer.put(frame(white), 100, 50, 0xffffff, 10, 10);
+    batch.begin();
+    batch.add(layer, 0, 0, -30, 2, 320, 205, 0.5);
+    batch.end();
+    const pos = attr(batch, "position");
+    // (100 − 320) · 2 + 320 = −120, (50 − 205) · 2 + 205 = −105, Größe 20
+    expect([pos.getX(0), pos.getY(0), pos.getZ(0)]).toEqual([-120, -105, -30]);
+    expect([pos.getX(2), pos.getY(2)]).toEqual([-100, -85]);
+    const c = attr(batch, "color");
+    expect([c.getX(0), c.getW(0)]).toEqual([0.5, 1]);
+  });
 });

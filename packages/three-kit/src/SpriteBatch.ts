@@ -65,7 +65,8 @@ precision highp float;
 uniform mat4 projectionMatrix;
 uniform mat4 modelViewMatrix;
 uniform vec2 uTargetSize;
-in vec2 position;
+uniform bool uRound;
+in vec3 position;
 in vec2 uv;
 in vec4 color;
 in float tex;
@@ -73,9 +74,9 @@ out vec2 vUV;
 out vec4 vColor;
 flat out int vTex;
 void main() {
-  vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 0.0, 1.0);
-  // auf ganze Pixel des Ziels runden wie Pixis roundPixels
-  p.xy = (floor((p.xy * 0.5 + 0.5) * uTargetSize + 0.5) / uTargetSize) * 2.0 - 1.0;
+  vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  // flach: auf ganze Pixel des Ziels runden wie Pixis roundPixels
+  if (uRound) p.xy = (floor((p.xy * 0.5 + 0.5) * uTargetSize + 0.5) / uTargetSize) * 2.0 - 1.0;
   gl_Position = p;
   vUV = uv;
   vColor = color;
@@ -124,6 +125,8 @@ export class SpriteBatch {
   private readonly mesh: Mesh<BufferGeometry, RawShaderMaterial[]>;
   private readonly materials: RawShaderMaterial[] = [];
   private readonly targetSize = new Vector2(1, 1);
+  /** Auf Pixel runden (flache Ansicht); in der Perspektive aus. */
+  private readonly round = { value: true };
   private readonly white: Texture;
   private capacity = 0;
   private position = new Float32Array(0);
@@ -165,7 +168,7 @@ export class SpriteBatch {
       next.set(old);
       return next;
     };
-    this.position = copy(this.position, 2);
+    this.position = copy(this.position, 3);
     this.uv = copy(this.uv, 2);
     this.color = copy(this.color, 4);
     this.tex = copy(this.tex, 1);
@@ -178,7 +181,7 @@ export class SpriteBatch {
     // neue Puffer: three.js legt beim nächsten Zeichnen neue GPU-Puffer an und gibt die alten frei
     this.geometry.dispose();
     this.geometry.setIndex(new BufferAttribute(index, 1));
-    this.geometry.setAttribute("position", new BufferAttribute(this.position, 2));
+    this.geometry.setAttribute("position", new BufferAttribute(this.position, 3));
     this.geometry.setAttribute("uv", new BufferAttribute(this.uv, 2));
     this.geometry.setAttribute("color", new BufferAttribute(this.color, 4));
     this.geometry.setAttribute("tex", new BufferAttribute(this.tex, 1));
@@ -194,6 +197,7 @@ export class SpriteBatch {
         uniforms: {
           uTex: { value: Array.from({ length: MAX_TEXTURES }, () => this.white) },
           uTargetSize: { value: this.targetSize },
+          uRound: this.round,
         },
         blending: CustomBlending,
         blendSrc: OneFactor,
@@ -232,8 +236,33 @@ export class SpriteBatch {
     this.batchTextures = [];
   }
 
-  /** Die Rechtecke von `layer`, um `dx, dy` verschoben, hinter das bisher Hinzugefügte. */
-  add(layer: SpriteLayer, dx = 0, dy = 0): void {
+  /** Das Mesh des Batches (für eine eigene Lage im Raum, z. B. die Spielfeldebene der 2,5D-Ansicht). */
+  get object(): Mesh {
+    return this.mesh;
+  }
+
+  /** Auf ganze Pixel runden (Vorgabe) oder nicht (Perspektive). */
+  set rounding(on: boolean) {
+    this.round.value = on;
+  }
+
+  /**
+   * Die Rechtecke von `layer`, um `dx, dy` verschoben, hinter das bisher Hinzugefügte;
+   * in der Tiefe `z` und um `(cx, cy)` mit `scale` vergrößert (2,5D: hintere Ebenen).
+   */
+  add(
+    layer: SpriteLayer,
+    dx = 0,
+    dy = 0,
+    z = 0,
+    scale = 1,
+    cx = 0,
+    cy = 0,
+    /** Helligkeit 0…1 (0 = Silhouette in Schwarz, z. B. für Schatten). */
+    shade = 1,
+    /** Zusätzliche Deckkraft 0…1. */
+    opacity = 1,
+  ): void {
     if (this.quads + layer.count > this.capacity) this.grow(this.quads + layer.count);
     const { position, uv, color, tex } = this;
     for (let i = 0; i < layer.count; i++) {
@@ -244,20 +273,25 @@ export class SpriteBatch {
         slot = this.batchTextures.length;
         this.batchTextures.push(f.texture);
       }
-      const x0 = layer.x[i]! + dx;
-      const y0 = layer.y[i]! + dy;
-      const x1 = x0 + layer.w[i]!;
-      const y1 = y0 + layer.h[i]!;
+      const x0 = cx + (layer.x[i]! + dx - cx) * scale;
+      const y0 = cy + (layer.y[i]! + dy - cy) * scale;
+      const x1 = x0 + layer.w[i]! * scale;
+      const y1 = y0 + layer.h[i]! * scale;
       const q = this.quads++;
-      let p = q * CORNERS * 2;
+      let p = q * CORNERS * 3;
       position[p] = x0;
       position[p + 1] = y0;
-      position[p + 2] = x1;
-      position[p + 3] = y0;
-      position[p + 4] = x1;
-      position[p + 5] = y1;
-      position[p + 6] = x0;
+      position[p + 2] = z;
+      position[p + 3] = x1;
+      position[p + 4] = y0;
+      position[p + 5] = z;
+      position[p + 6] = x1;
       position[p + 7] = y1;
+      position[p + 8] = z;
+      position[p + 9] = x0;
+      position[p + 10] = y1;
+      position[p + 11] = z;
+      p = q * CORNERS * 2;
       uv[p] = f.u0;
       uv[p + 1] = f.v0;
       uv[p + 2] = f.u1;
@@ -266,11 +300,11 @@ export class SpriteBatch {
       uv[p + 5] = f.v1;
       uv[p + 6] = f.u0;
       uv[p + 7] = f.v1;
-      const a = layer.alpha[i]!;
+      const a = layer.alpha[i]! * opacity;
       const t = layer.tint[i]!;
-      const r = (((t >> 16) & 255) / 255) * a;
-      const g = (((t >> 8) & 255) / 255) * a;
-      const b = ((t & 255) / 255) * a;
+      const r = (((t >> 16) & 255) / 255) * a * shade;
+      const g = (((t >> 8) & 255) / 255) * a * shade;
+      const b = ((t & 255) / 255) * a * shade;
       p = q * CORNERS * 4;
       for (let k = 0; k < CORNERS; k++, p += 4) {
         color[p] = r;
@@ -289,7 +323,7 @@ export class SpriteBatch {
     this.mesh.material = this.materials.slice(0, this.batches);
     const vertices = this.quads * CORNERS;
     for (const [name, per] of [
-      ["position", 2],
+      ["position", 3],
       ["uv", 2],
       ["color", 4],
       ["tex", 1],

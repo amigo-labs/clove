@@ -55,8 +55,11 @@ export interface ScreenOptions {
 /** Ein Canvas mit three.js-Renderer und den Darstellungsregeln der Shell. */
 export interface Screen {
   readonly renderer: WebGLRenderer;
-  /** Szene in logischen Pixeln zeichnen (über das Render-Ziel, wo die Auflösung es verlangt). */
-  render(scene: Object3D, camera: Camera): void;
+  /**
+   * Szenen in logischen Pixeln nacheinander zeichnen, die erste löscht (über das
+   * Render-Ziel, wo die Auflösung es verlangt).
+   */
+  render(...passes: readonly (readonly [Object3D, Camera])[]): void;
   /** Gibt Render-Ziel, Shader und den WebGL-Kontext frei; der Canvas bleibt. */
   destroy(): void;
 }
@@ -178,17 +181,24 @@ export function createScreen(options: ScreenOptions): Screen {
 
   let factor = 1;
   let kind: RenderResolution = "original";
-  let last: { scene: Object3D; camera: Camera } | undefined;
+  let last: readonly (readonly [Object3D, Camera])[] | undefined;
 
-  const render = (scene: Object3D, camera: Camera) => {
-    last = { scene, camera };
+  const drawPasses = (passes: readonly (readonly [Object3D, Camera])[]) => {
+    passes.forEach(([scene, camera], i) => {
+      renderer.autoClear = i === 0;
+      renderer.render(scene, camera);
+    });
+    renderer.autoClear = true;
+  };
+  const render = (...passes: readonly (readonly [Object3D, Camera])[]) => {
+    last = passes;
     if (kind === "hd" || factor === 1) {
       renderer.setRenderTarget(null);
-      renderer.render(scene, camera);
+      drawPasses(passes);
       return;
     }
     renderer.setRenderTarget(frame);
-    renderer.render(scene, camera);
+    drawPasses(passes);
     renderer.setRenderTarget(null);
     present.material = kind === "xbr" ? xbr : copy;
     renderer.render(presentScene, presentCamera);
@@ -214,7 +224,7 @@ export function createScreen(options: ScreenOptions): Screen {
         renderer.setSize(options.width * m, options.height * m, false);
         xbrStep.value = 1 / m;
         // Größenänderung löscht den Canvas: das letzte Bild gleich wieder zeigen
-        if (last) render(last.scene, last.camera);
+        if (last) render(...last);
       }
       canvas.style.imageRendering = whole(device / m) && mode !== "smooth" ? "pixelated" : "auto";
       canvas.style.width = `${options.width * scale}px`;
