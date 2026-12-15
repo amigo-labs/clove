@@ -18,6 +18,7 @@ import {
 import { DoveAudio } from "./audio/DoveAudio";
 import { Flow, type DebugStart, type FlowOptions } from "./flow/Flow";
 import { noGraphicsNotice } from "./flow/menus";
+import { frameQuality } from "./render/quality";
 import { FrameCache } from "./render/FrameCache";
 import { KeyEdges } from "./flow/input";
 import type { FlowEnv } from "./flow/screen";
@@ -103,7 +104,8 @@ function withoutGraphics(host: GameHost): DoveInstance {
  * URL-Optionen: `level` (Direktstart, überspringt Titel/Intro/Get Ready),
  * `nointro=1`, `seed`, `shots` (0/1/2), `walls=1`, Debug: `invincible=1`,
  * `from=<Tick>`, `lives`, `score`, Ausrüstung `colour`, `stage`, `options`, `bomb=1`,
- * `shield=1`, Sichtprüfung `screen=<Name>` (siehe `FlowOptions.screen`).
+ * `shield=1`, Sichtprüfung `screen=<Name>` (siehe `FlowOptions.screen`), flache
+ * Ansicht statt 2,5D `view=flat` (Vergleich mit dem Original, Pins).
  */
 const dove: GameModule = {
   id: "dove",
@@ -137,7 +139,13 @@ const dove: GameModule = {
       field.object.position.set(-DOVE_DEPTH.width / 2, DOVE_DEPTH.height / 2, 0);
       field.object.scale.set(1, -1, 1);
     }
-    const batches = { field, hud, flat };
+    field.normals = (t) => textures.normal(t);
+    const batches: {
+      field: SpriteBatch;
+      hud: SpriteBatch;
+      flat: boolean;
+      quality: "low" | "high";
+    } = { field, hud, flat, quality: "high" };
     const stage = new Stage();
     const audio = host.audio
       ? await DoveAudio.create(host.audio, host.assets).catch((e: unknown) => {
@@ -182,6 +190,9 @@ const dove: GameModule = {
     // je Anzeigebild: fällige Ticks, und nur bei geändertem Bild neu zeichnen
     screen.renderer.setAnimationLoop(() => {
       if (!flow.frame()) return;
+      // Grafikqualität je Bild (live wie die übrigen Darstellungseinstellungen)
+      batches.quality = frameQuality(host, flat);
+      field.lit = batches.quality === "high";
       field.begin();
       hud.begin();
       stage.draw(batches);

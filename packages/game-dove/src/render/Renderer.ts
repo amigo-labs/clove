@@ -10,6 +10,7 @@ import {
   BEAM_KINDS,
   BEAM_MAX,
   GREEN_SIZES,
+  EXPLOSION_FRAMES,
   EXPLOSION_SIZE,
   EXTRA_ART,
   EXTRA_SIZE,
@@ -62,6 +63,11 @@ const DEPTH: Partial<Record<LayerName, number>> = {
   starsFront: -150,
   deco: -60,
 };
+/** 2,5D: Tiefe (extrudierte Seiten) haben nur die Begrenzungen — Landschaftsobjekte und Wände. */
+const BORDERS: readonly LayerName[] = ["objects", "tiles"];
+/** 2,5D-Licht: als Kugeln beleuchtet — Schüsse beider Seiten und die Extras. */
+const SPHERES: readonly LayerName[] = ["shots", "eshots", "extras"];
+
 /** Die hinteren Ebenen, die tiefste zuerst gezeichnet. */
 const BACK_LAYERS = (Object.keys(DEPTH) as LayerName[]).toSorted((p, q) => DEPTH[p]! - DEPTH[q]!);
 
@@ -78,7 +84,16 @@ export interface Batches {
   readonly field: SpriteBatch;
   readonly hud: SpriteBatch;
   readonly flat: boolean;
+  /** Grafikqualität: `low` ohne Licht, Schatten und extrudierte Seiten. */
+  readonly quality: "low" | "high";
 }
+
+/** 2,5D-Licht: Schatten auf einer Ebene hinter den Seiten, vom Schlüssellicht weg versetzt. */
+const SHADOW = { z: -40, dx: 6, dy: 8, opacity: 0.45 };
+/** Punktlichter: Explosionen (die neuesten zuerst) und der geladene Beam. */
+const EXPLOSION_LIGHTS = 8;
+const EXPLOSION_LIGHT = 0.9;
+const BEAM_LIGHT = 0.6;
 
 interface RendererOptions {
   /** Bewegungsarme Darstellung (Einstellung der Shell): kein Bildschirmwackeln. */
@@ -132,6 +147,8 @@ export class Renderer {
     this.fieldLayers = [...this.layers.values(), particleLayer];
     this.layers.set("hud", this.hud);
     this.layers.set("texts", this.texts);
+    // 2,5D-Licht: Schüsse und Extras als Kugeln
+    for (const name of SPHERES) this.layer(name).shape = "sphere";
   }
 
   /** Alle Bild-IDs, die dieser Renderer braucht. */
@@ -239,7 +256,7 @@ export class Renderer {
   draw(b: Batches): void {
     const dx = this.shakeX;
     const dy = this.shakeY;
-    if (b.flat) {
+    if (b.flat || b.quality === "low") {
       for (const l of this.fieldLayers) b.field.add(l, dx, dy);
     } else {
       // hintere Ebenen in der Tiefe, so vergrößert, dass sie genau wie flach erscheinen
@@ -254,15 +271,55 @@ export class Renderer {
       // Funken bleiben Punkte
       const front = this.fieldLayers.filter((l) => !back.has(l));
       const solid = front.filter((l) => l !== this.sparks);
+      const borders = BORDERS.map((n) => this.layer(n));
+      // Schatten: Silhouetten hinter den Seiten, so vergrößert, dass sie am Platz bleiben
+      const shadowScale = depthScale(DOVE_DEPTH, SHADOW.z);
+      for (const l of solid)
+        b.field.add(
+          l,
+          dx + SHADOW.dx,
+          dy + SHADOW.dy,
+          SHADOW.z,
+          shadowScale,
+          cx,
+          cy,
+          0,
+          SHADOW.opacity,
+        );
       for (let k = SLICES; k >= 1; k--) {
         const shade =
           SIDE_LIGHT.far + ((SIDE_LIGHT.near - SIDE_LIGHT.far) * (SLICES - k)) / (SLICES - 1);
-        for (const l of solid) b.field.add(l, dx, dy, -k * SLICE_DEPTH, 1, cx, cy, shade);
+        for (const l of borders) b.field.add(l, dx, dy, -k * SLICE_DEPTH, 1, cx, cy, shade);
       }
       for (const l of front) b.field.add(l, dx, dy);
     }
     b.field.add(this.texts);
     b.hud.add(this.hud);
+    this.placeLights(b.field.lights);
+  }
+
+  /**
+   * Punktlichter für das Bild: die 8 neuesten Explosionen (abklingend mit ihrem Verlauf),
+   * dazu der Beam, solange er lädt; übrige Plätze aus.
+   */
+  placeLights(lights: readonly { set(x: number, y: number, z: number): unknown }[]): void {
+    const w = this.world;
+    const live: [frame: number, x: number, y: number][] = [];
+    for (let i = 0; i < w.explosions.capacity; i++) {
+      if (w.explosions.active[i]) live.push([w.expFrame[i]!, w.expX[i]!, w.expY[i]!]);
+    }
+    live.sort((p, q) => p[0] - q[0]);
+    let n = 0;
+    for (const [frame, x, y] of live.slice(0, EXPLOSION_LIGHTS)) {
+      const strength = EXPLOSION_LIGHT * Math.max(0, 1 - (frame - 1) / EXPLOSION_FRAMES);
+      const half = EXPLOSION_SIZE / 2;
+      lights[n++]?.set(x + half + this.shakeX, y + half + this.shakeY, strength);
+    }
+    if (w.charge > 0 && !w.dead) {
+      const strength = (BEAM_LIGHT * Math.min(w.charge, BEAM_MAX)) / BEAM_MAX;
+      lights[n++]?.set(w.px + SHIP_W + this.shakeX, w.py + SHIP_H / 2 + this.shakeY, strength);
+    }
+    for (; n < lights.length; n++) lights[n]!.set(0, 0, 0);
   }
 
   private drawBackground(): void {
