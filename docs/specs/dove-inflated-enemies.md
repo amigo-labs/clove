@@ -1,5 +1,5 @@
 ---
-status: todo
+status: implemented
 created: 2026-12-15
 size: S
 design: [Renderer three.js (M9)]
@@ -54,21 +54,21 @@ camera, the picture of the flat view, the simulation and the assets stay as they
 
 ## Acceptance criteria
 
-- [ ] AC-01 (state): While the graphics quality is High, an enemy or boss part is lit as an
+- [x] AC-01 (state): While the graphics quality is High, an enemy or boss part is lit as an
       inflated body with body lighting: of two pixels of the same colour, one within 14
       pixels of the upper-left edge of its silhouette and one within 14 pixels of the
       lower-right edge, the upper-left one is drawn brighter, the lower-right one can be as
       dark as 30 %, and in the inside of a body wider than 28 pixels the surface faces the
       viewer.
-- [ ] AC-02 (always): Only the enemy atlases are inflated; every other image keeps the
+- [x] AC-02 (always): Only the enemy atlases are inflated; every other image keeps the
       relief of `dove-25d-lighting`.
-- [ ] AC-03 (always): How round a body is depends on its outline, not on its colours: two
+- [x] AC-03 (always): How round a body is depends on its outline, not on its colours: two
       sprites of the same outline, one dark and one light, get the same normals apart from
       the relief share.
-- [ ] AC-04 (state): While the graphics quality is Low or the view is flat, the enemies look
+- [x] AC-04 (state): While the graphics quality is Low or the view is flat, the enemies look
       exactly as without this spec.
-- [ ] AC-05 (always): DOVE's golden replays and their hashes are unchanged.
-- [ ] AC-06 (always): The built site passes `bun run budget` with the limits in force.
+- [x] AC-05 (always): DOVE's golden replays and their hashes are unchanged.
+- [x] AC-06 (always): The built site passes `bun run budget` with the limits in force.
 
 ## Edge cases
 
@@ -90,16 +90,26 @@ camera, the picture of the flat view, the simulation and the assets stay as they
 
 <!-- One bullet per open question; empty means: everything settled, spec-build may start -->
 
+## Summary
+
+> Completed: 2026-12-15
+
+- The enemy atlases `image/feinde<n>` get inflated normals at load time: a chamfer distance
+  to the silhouette's outline, a 14-pixel quarter-circle profile and a small brightness relief.
+- Enemies and bosses are drawn with body lighting on High: 2.6 times the key light, down to
+  30 % on the far side, and a highlight.
+- Low and the flat view are unchanged; replays and the size budget are unaffected.
+
 ## Evidence
 
 | AC    | Test | Status | Commit |
 | ----- | ---- | ------ | ------ |
-| AC-01 | `packages/three-kit/test/normals.test.ts` „oben links am Rand heller als unten rechts am Rand, dort bis 30 % dunkel“, „innen, mehr als 14 Pixel vom Rand, zeigt die Fläche zum Betrachter“ (a body 48 px wide, default normals, `shapeFactor("body")`); the shader is that formula: smoke „licht“ „Körper: zum Licht heller als Relief, abgewandt bis 30 %“ (pixels within 2/255 of `shapeFactor`); `packages/game-dove/test/view25d.test.ts` „… Gegner und Bosse Körper …“ (layers `enemies`, `boss`) | built  |        |
-| AC-02 | `packages/game-dove/test/enemies3d.test.ts` „die Gegner-Atlanten aller Level werden aufgeblasen, alles andere bleibt Relief“ | built  |        |
-| AC-03 | `normals.test.ts` „die Rundung hängt an der Form, nicht an der Helligkeit“ (dark and light disc, relief share 0: identical normals) | built  |        |
-| AC-04 | `frames --only=dove- --write` after the change (`aa8403a`): the scenes `dove-…-flat`, `dove-1-low` and `dove-1-auto` keep their hashes; only the 2.5D High scenes change. The unlit shader reads no normals | built  |        |
-| AC-05 | `bun test packages/game-dove` (golden replays) pass; nothing under `test/replays/` changed | built  |        |
-| AC-06 | `bun run build && bun run budget`: 487.4 KB gzip in total, every file under 120 KB | built  |        |
+| AC-01 | `packages/three-kit/test/normals.test.ts` „oben links am Rand heller als unten rechts am Rand, dort bis 30 % dunkel“, „innen, mehr als 14 Pixel vom Rand, zeigt die Fläche zum Betrachter“ (default 14-px profile, `shapeFactor("body")`); smoke „licht“ „Körper: zum Licht heller als Relief, abgewandt bis 30 %“ and „Shader = shapeFactor“ (real shader within 2/255); `packages/game-dove/test/view25d.test.ts` „Schüsse beider Seiten und Extras sind Kugeln, Gegner und Bosse Körper, sonst Relief“ — passed (spec-check 2026-12-15) | verified | ffd8416 |
+| AC-02 | `packages/game-dove/test/enemies3d.test.ts` „die Gegner-Atlanten aller Level werden aufgeblasen, alles andere bleibt Relief“ — passed | verified | a6aef7d |
+| AC-03 | `packages/three-kit/test/normals.test.ts` „die Rundung hängt an der Form, nicht an der Helligkeit“ — passed | verified | ffd8416 |
+| AC-04 | `bun run frames --only=dove-` at `0b26b28`: all 20 hashes equal `frames.json`; `dove-…-flat`, `dove-1-low` and `dove-1-auto` equal the hashes of the reference commit `d324c23` (before this spec) | verified | — |
+| AC-05 | `packages/game-dove/test/replay.test.ts` „reproduziert jeden Kontroll-Hash bit-identisch“ (3 replays) and `bun run replays:cross` — passed; nothing under `test/replays/` changed | verified | — |
+| AC-06 | gate `bun run budget` after `bun run smoke` — green: 487.4 KB gzip in total, largest file 118.85 KB | verified | — |
 
 ## Decisions
 

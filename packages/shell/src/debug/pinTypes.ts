@@ -51,6 +51,11 @@ export interface Pin {
     readonly resolution: string;
     readonly scanlines: boolean;
     readonly motion: string;
+    /**
+     * Gezeichnete Grafikqualität (Einstellung „Grafik“, Auto schon aufgelöst); fehlt in
+     * Pins von vor der Einstellung.
+     */
+    readonly graphics?: "low" | "high";
     /** Logische Größe des Spielbilds. */
     readonly logical: { readonly width: number; readonly height: number };
     /** Canvas in Gerätepixeln (so groß sind `view.png` und `mark.png`). */

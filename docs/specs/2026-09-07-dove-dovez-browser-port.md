@@ -635,6 +635,9 @@ simulation without the addition**, i.e. unchanged reference replays and level ha
   still applies to everything in the canvas.
 - **Display:** `GameHost.scaleMode` (default `fit` window-filling sharp, `integer` 1:1 pixels as before,
   `smooth`), grid lines as a CSS layer, fullscreen over the whole page.
+  `GameHost.graphics` *(M9)* gives the resolved quality of the setting „Graphics"
+  (`low` | `high`; Auto is Low under software rendering), read live per frame; a game
+  without it draws as on High (`dove-25d-lighting`).
   At an integer factor of device pixels per game pixel the browser scales the
   1× canvas exactly via `pixelated`; otherwise the canvas is m times the
   logical size (m integer, rounded up to the device pixels, at most 4;

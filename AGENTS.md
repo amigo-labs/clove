@@ -142,7 +142,7 @@ The replays are the complete regression net. Breaking these breaks them.
 - **The sim grep reads comments too.** `tests/architecture.test.ts` matches the source
   text of `sim/**`: a comment that spells a forbidden access with its dot (the browser
   globals, the wall clock, the engine's random function) fails the gate like code does.
-- **The browser scripts need the Chromium pinned by `playwright-core` 1.65.2**
+- **The browser scripts need the Chromium pinned by `playwright-core` 1.66.0**
   (`bun run --cwd packages/shell browsers` installs it; Ubuntu 24.04 at most, hence the
   pinned CI runner). Where that install is not allowed, `CLOVE_CHROMIUM=<path to a
   chromium binary>` makes `smoke`, `frames`, `perf:render` and `pin:drive` use another

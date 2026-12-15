@@ -96,6 +96,14 @@ describe("Pin nachstellen", () => {
     expect(params.has("nosound")).toBe(false);
   });
 
+  test("die gezeichnete Grafikqualität gilt auch beim Nachstellen (sonst wäre Auto unter SwiftShader niedrig)", () => {
+    const base = pin({});
+    const high = { ...base, display: { ...base.display, graphics: "high" } } as Pin;
+    expect(reshotOf(high, undefined).settings["graphics"]).toBe("high");
+    // ältere Pins ohne Angabe: die Vorgabe der Shell
+    expect("graphics" in reshotOf(base, undefined).settings).toBe(false);
+  });
+
   test("ohne view bleibt die 2,5D-Ansicht", () => {
     const url = reshotOf(pin({}), undefined).url;
     expect(url.includes("view=")).toBe(false);

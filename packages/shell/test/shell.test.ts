@@ -141,11 +141,30 @@ describe("Einstellungen", () => {
     expect(loadSettings(storage).graphics).toBe("auto");
   });
 
+  test("Grafik: Beschriftungen wie in der Spec, Deutsch und Englisch", () => {
+    expect(graphicsLabels("de")).toEqual(["Grafik", "Auto", "Niedrig", "Hoch"]);
+    expect(graphicsLabels("en")).toEqual(["Graphics", "auto", "low", "high"]);
+  });
+
   test("kaputtes JSON im Speicher schadet nicht", () => {
     expect(loadSettings({ getItem: () => "{kaputt" })).toEqual(DEFAULT_SETTINGS);
     expect(loadSettings(undefined)).toEqual(DEFAULT_SETTINGS);
   });
 });
+
+/** Beschriftung und Optionen des Feldes „Grafik“ in der Sprache `lang`. */
+function graphicsLabels(lang: "de" | "en"): string[] {
+  const c: PageContext = {
+    t: () => translator(TEXTS, lang),
+    locale: () => lang,
+    settings: () => DEFAULT_SETTINGS,
+    update: () => undefined,
+    games: [],
+  };
+  const f = displayFields(c).find((x) => x.id === "graphics");
+  if (f?.kind !== "choice") throw new Error("kein Auswahlfeld");
+  return [f.label, ...f.options.map((o) => o.label)];
+}
 
 /** `Storage`-Ersatz über eine Map. */
 function fakeStorage(init: Record<string, string> = {}) {
