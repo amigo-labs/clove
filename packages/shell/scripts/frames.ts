@@ -161,15 +161,26 @@ const BASE_SHOTS: readonly Shot[] = [
 
 /**
  * DOVE zeigt seine Level in 2,5D; die flache Ansicht (`view=flat`, Debug) bleibt als
- * Netz mit eigenen Szenen erhalten (`docs/specs/dove-25d-view.md`).
+ * Netz mit eigenen Szenen erhalten (`docs/specs/dove-25d-view.md`), ebenso eine Szene mit
+ * „Grafik: niedrig“ (`docs/specs/dove-25d-lighting.md`).
  */
+/** Die DOVE-Szenen mit „Grafik: hoch“ (unter SwiftShader wäre „Auto“ sonst „niedrig“). */
+const HIGH: readonly Shot[] = BASE_SHOTS.map((s) =>
+  s.name.startsWith("dove-") ? { ...s, settings: { ...s.settings, graphics: "high" } } : s,
+);
+const DOVE_1 = "#/dove?level=1&seed=1&invincible=1&from=2100";
+
 const SHOTS: readonly Shot[] = [
-  ...BASE_SHOTS,
-  ...BASE_SHOTS.filter((s) => s.name.startsWith("dove-")).map((s) => ({
+  ...HIGH,
+  // flach bleibt flach, auch mit „hoch“
+  ...HIGH.filter((s) => s.name.startsWith("dove-")).map((s) => ({
     ...s,
     name: `${s.name}-flat`,
     url: `${s.url}&view=flat`,
   })),
+  // „niedrig“ und „Auto“ unter SwiftShader: ohne Licht, Schatten und Seiten
+  { name: "dove-1-low", url: DOVE_1, ticks: 150, settings: { graphics: "low" } },
+  { name: "dove-1-auto", url: DOVE_1, ticks: 150 },
 ];
 
 /** Tickzähler der Messstellen in `@clove/pixi-kit` (ohne Zurücksetzen je Bild). */

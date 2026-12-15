@@ -10,13 +10,15 @@
  * wird auf die Zählwerte.
  * Aufruf: `bun run perf:render` (baut vorher), Optionen `--seconds=6`,
  * `--only=<Teil des Szenennamens>`, `--out=<datei.json>`, `--base=<datei.json>`
- * (Vergleich mit einer früheren Messung), `--resolution=xbr|hd` (Einstellung
+ * (Vergleich mit einer früheren Messung), `--graphics=low|high` (Vorgabe high),
+ * `--resolution=xbr|hd` (Einstellung
  * „Auflösung“ statt Original).
  */
 import type { Page } from "playwright-core";
 import { launchBrowser, spawnPreview, waitForPreview } from "./preview";
 
-const PORT = 4174;
+// `PERF_PORT`: ein zweiter Lauf nebenher (wie `FRAMES_PORT` in `frames.ts`)
+const PORT = Number(process.env["PERF_PORT"] ?? 4174);
 const ORIGIN = `http://localhost:${PORT}`;
 const arg = (name: string) =>
   process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
@@ -24,6 +26,8 @@ const SECONDS = Number(arg("seconds") ?? 6);
 const ONLY = arg("only");
 /** Renderauflösung (Einstellung der Shell), Vorgabe Original. */
 const RESOLUTION = arg("resolution");
+/** Grafikqualität (Vorgabe `high`: unter SwiftShader wäre „Auto“ sonst `low`). */
+const GRAPHICS = arg("graphics") ?? "high";
 
 /** Szenen mit Effekten, die viel zeichnen: Hintergründe, Wasser, Flucht, Bosse. */
 const SCENES: readonly { name: string; url: string }[] = [
@@ -307,11 +311,10 @@ try {
     if (ONLY && !scene.name.includes(ONLY)) continue;
     const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
     await page.addInitScript(instrument);
-    if (RESOLUTION)
-      await page.addInitScript(
-        (resolution) => localStorage.setItem("clove:settings", JSON.stringify({ resolution })),
-        RESOLUTION,
-      );
+    await page.addInitScript(
+      (settings) => localStorage.setItem("clove:settings", JSON.stringify(settings)),
+      { graphics: GRAPHICS, ...(RESOLUTION ? { resolution: RESOLUTION } : {}) },
+    );
     page.on("pageerror", (e) => console.error(`${scene.name}: ${e.message}`));
     results.push(await measure(page, scene));
     await page.close();
