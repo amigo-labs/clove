@@ -24,7 +24,8 @@ DoveZ's drawing is more involved than DOVE's: a backbuffer that is never cleared
 background 3 and of the beam and nova trails), capture and copy commands of the level
 environment between the layers (`sim/envDraw.ts`: water, escape, glow, thunderstorm, still
 frame), 64 × 64 render targets drawn stretched and bilinear (`blur`, `lens`), textured strip
-meshes, the mosaic transition and the logos and easter egg drawn in the canvas.
+meshes, and the snapshots read back from the canvas for the loading mosaic. Logos,
+cut-scenes and the easter egg are HTML stages of the shell and do not draw in the canvas.
 
 ## Definitions
 
@@ -45,8 +46,8 @@ meshes, the mosaic transition and the logos and easter egg drawn in the canvas.
 ### In scope
 
 - Everything DoveZ draws into its canvas from `boot()` on, drawn with three.js: levels with
-  the backbuffer, the environment commands, render targets and strip meshes; the mosaic;
-  the logos and the easter egg.
+  the backbuffer, the environment commands, render targets and strip meshes; the mosaic
+  snapshots.
 - The display settings that act on DoveZ's canvas: scale mode, render resolution
   (`original`, `xbr`, `hd`, with the render targets following the resolution and `blur`
   and `lens` staying 64 × 64), HUD mode, the logical size attributes.
@@ -95,10 +96,10 @@ meshes, the mosaic transition and the logos and easter egg drawn in the canvas.
 - [ ] AC-09 (event): When DoveZ is started offline after its game data was installed, then
       its main menu appears with at least its four entries (New, Load, Options, Exit) and the
       level of the definition is shown.
-- [ ] AC-10 (always): The canvas scenes outside the levels still draw: the smoke test's
-      checks of the logos (at least 2 % lit pixels), the cut-scene stage (20 %) and the
-      easter egg (5 %) pass, and the mosaic transition shows a picture that is neither
-      black nor equal to its start picture halfway through.
+- [ ] AC-10 (event): When the player pauses a level, then the mosaic tile the game takes
+      from the canvas (`loading/<n>`, the loading picture's mosaic) is a picture: more than
+      one colour and at least 5 % lit pixels. The screens outside the levels (logos,
+      cut-scene stage, easter egg) still pass the smoke test's checks (2 %, 20 %, 5 % lit).
 
 ## Technical notes
 
@@ -132,23 +133,34 @@ meshes, the mosaic transition and the logos and easter egg drawn in the canvas.
 
 ## Evidence
 
-Base commit: —
+Base commit: `0b26b28` (its `frames --save` pictures and `perf:render` counts, taken in a separate worktree on the same machine)
 
 | AC    | Test | Status | Commit |
 | ----- | ---- | ------ | ------ |
-| AC-01 |      | open   |        |
-| AC-02 |      | open   |        |
-| AC-03 |      | open   |        |
-| AC-04 |      | open   |        |
-| AC-05 |      | open   |        |
-| AC-06 |      | open   |        |
-| AC-07 |      | open   |        |
-| AC-08 |      | open   |        |
-| AC-09 |      | open   |        |
-| AC-10 |      | open   |        |
+| AC-01 | `tests/architecture.test.ts` „game-dovez ohne Pixi“ (no module imports Pixi, the package lists neither `pixi.js` nor `@clove/pixi-kit` and lists `@clove/three-kit`) | built  |        |
+| AC-02 | `frames --only=dovez --save` vs. the base: 0.000 % in every scene, `dovez-station` 0.002 %; the three Atlantis scenes 0.000–0.002 % against the base with fresh copy sprites (Decisions) | built  |        |
+| AC-03 | `bun test packages/game-dovez` (level and death replays, 372 pass with `tests/`); nothing under `test/replays/` changed; `replays:cross` green | built  |        |
+| AC-04 | `bun run build && bun run budget`: 306.5 KB gzip in total, every file under 120 KB | built  |        |
+| AC-05 | `perf:render --only=dovez` at the default resolution, `xbr` and `hd` vs. the base: draws per drawn frame at most +0.97 (`dovez-escape`, HD 7.62 → 8.59), most scenes fewer | built  |        |
+| AC-06 | `bun run smoke` „dovez-verlassen: fünfmal verlassen und wieder geöffnet“ (context lost after each leave, level shown each time) | built  |        |
+| AC-07 | `bun run smoke` „ohne-webgl2 dovez lang=de/en/ru“ (title „DoveZ startet nicht“ / „DoveZ cannot start“ / „DoveZ не запускается“, a key returns to the launcher) | built  |        |
+| AC-08 | `pin:drive shoot --url='#/dovez?level=level1-1_skyfight&invincible=1&from=300' --tick=400`: `view.png` 1600 × 1200 with 12 726 colours | built  |        |
+| AC-09 | `bun run smoke` „offline-dovez: Hauptmenü mit 5 Einträgen“, „offline-dovez: Level zu sehen“ | built  |        |
+| AC-10 | `bun run smoke` „dovez-mosaik: Kachel … % hell“ (tile with more than one colour, ≥ 5 % lit), „dovez-intro“, „dovez-cutscene“, „dovez-love“ | built  |        |
 
 ## Decisions
 
+- 2026-12-15 (build): AC-10 corrected: there is no mosaic transition in the canvas, and
+  logos, cut-scenes and the easter egg are HTML stages (they were moved out of the canvas
+  before this spec). What the canvas feeds outside the levels is the mosaic snapshot, so
+  AC-10 checks that instead; the HTML stage checks stay.
+- 2026-12-15 (build): Reference for the Atlantis scenes (`dovez-atlantis`, `-int`, `-hd`)
+  is the base commit with one fix applied, not its pictures as they were: under PixiJS the
+  `Compositor` reused the sprites of `BltFast` copies and changed their texture frame in
+  place, and PixiJS kept the old quad size, so the water rows were shifted by the wrong
+  amount. With fresh sprites per copy the PixiJS picture equals the three.js one within
+  0.002 %; the three.js renderer draws what the code describes. Every other scene is
+  compared with the base pictures unchanged.
 - 2026-12-15 (clarification): The level, the counting of draw calls and the checks of the
   canvas scenes outside levels are named; the hash rewrite is stated as a consequence of
   the renderer swap, not as an image change.
