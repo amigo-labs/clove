@@ -34,7 +34,7 @@ Open questions are listed in each spec; `spec-build` starts only when a spec has
 ## Feature specs — renderer migration to three.js
 
 Decided 2026-12-14 (design spec, „Renderer three.js *(M9)*"): three.js replaces PixiJS,
-both games become 2.5D. Order is fixed; specs 4 and 5 are not written yet.
+both games become 2.5D. Order is fixed; 5 depends only on 3 and may come before 4.
 
 | # | Spec | Size | What | Depends on | Blocked by |
 | - | ---- | ---- | ---- | ---------- | ---------- |
@@ -43,8 +43,8 @@ both games become 2.5D. Order is fixed; specs 4 and 5 are not written yet.
 | 2b | [`dove-25d-lighting`](dove-25d-lighting.md) | L | DOVE in 2.5D: light, shadow, „Graphics" quality setting (one optional `GameHost` field; Low also drops the extruded sides) | 2 | — |
 | 2c | [`dove-inflated-enemies`](dove-inflated-enemies.md) | S | DOVE in 2.5D: enemies and bosses lit as inflated bodies derived from their sprites (owner's choice over real 3D models, for now) | 2b | — |
 | 3 | [`dovez-threejs-renderer`](dovez-threejs-renderer.md) | L | DoveZ draws with three.js in a flat view, same net as 1 (compositor, strip meshes, blur/lens targets, mosaic) | 1 | — |
-| 4 | `dovez-25d-view` *(not written)* | L | DoveZ in 2.5D, reusing what 2 and 2b build; its 5 parallax layers get real depth | 2b, 3 | — |
-| 5 | `remove-pixi` *(not written)* | S | PixiJS and `@clove/pixi-kit` leave the repository; the total JS limit goes back from 500 KB to 450 KB; `dispose-resource-check` counts three.js resources | 3 | — |
+| 4 | [`dovez-25d-view`](dovez-25d-view.md) | L | DoveZ in 2.5D like DOVE (owner: „the same way"): extruded landscape layer, shadows on the background, relief, spheres and inflated bodies under key and explosion light, inside the backbuffer | 2b, 2c, 3 | — |
+| 5 | [`remove-pixi`](remove-pixi.md) | S | PixiJS and `@clove/pixi-kit` leave the repository; the total JS limit goes back from 500 KB to 450 KB; `dispose-resource-check` counts three.js resources | 3 | — |
 
 Consequences for the M9 specs above: `render-checks-in-ci` gates hashes and draw counts
 that this migration rewrites on purpose (each step rewrites them in its own commit);
