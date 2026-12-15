@@ -52,6 +52,8 @@ export function reshotOf(pin: Pin, note: string | undefined): Shot {
       resolution: pin.display.resolution,
       scanlines: pin.display.scanlines,
       motion: pin.display.motion,
+      // die gezeichnete Qualität, nicht Auto: headless (SwiftShader) wäre Auto niedrig
+      ...(pin.display.graphics ? { graphics: pin.display.graphics } : {}),
       autofire: pin.input.autofire,
       pointer: pin.input.pointer,
     },

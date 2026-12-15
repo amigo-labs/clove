@@ -12,7 +12,8 @@
  */
 import type { GameInstance, ProbeEntity } from "@clove/core";
 import { h, logicalSize } from "../dom";
-import type { Settings } from "../settings";
+import { softwareRendering } from "../gpu";
+import { graphicsQuality, type Settings } from "../settings";
 import {
   PIN_VERSION,
   pinId,
@@ -235,6 +236,7 @@ export function attachPin(o: PinOptions): () => void {
         resolution: s.resolution,
         scanlines: s.scanlines,
         motion: s.motion,
+        graphics: graphicsQuality(s.graphics, softwareRendering()),
         logical: logicalSize(o.canvas),
         canvas: { width: o.canvas.width, height: o.canvas.height },
         viewport: { width: window.innerWidth, height: window.innerHeight },
