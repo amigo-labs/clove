@@ -319,6 +319,46 @@ async function checkWithoutWebgl2(
   if (!back) failures.push(`${label}: nicht zurück im Launcher`);
 }
 
+/**
+ * Mosaik-Kachel aus dem Canvas (`dovez-threejs-renderer` AC-10): Die Pause im Level legt
+ * eine Momentaufnahme des Spielbilds als Kachel ab (`loading/<n>`); sie ist ein Bild mit
+ * mehr als einer Farbe und nicht fast schwarz.
+ */
+async function checkDoveZMosaic(page: Page, label: string): Promise<void> {
+  await page.goto(`${ORIGIN}/${DOVEZ_LEVEL}`);
+  await page.waitForSelector("body[data-game=dovez]", { timeout: 30_000 });
+  if (!(await levelShown(page))) failures.push(`${label}: Level nicht zu sehen`);
+  // Esc halten, bis die Pause erscheint (ein Tastendruck kann kürzer als ein Tick sein)
+  await page.keyboard.down("Escape");
+  const pause = await page.waitForSelector(".ui-screen", { timeout: 10_000 }).catch(() => null);
+  await page.keyboard.up("Escape");
+  if (!pause) failures.push(`${label}: keine Pause`);
+  const tile = await page
+    .waitForFunction(
+      () =>
+        Object.keys(localStorage)
+          .filter((k) => /^clove:dovez:loading\/\d+$/.test(k))
+          .map((k) => localStorage.getItem(k))
+          .find((v) => v?.startsWith("data:image")) ?? false,
+      null,
+      { timeout: 10_000 },
+    )
+    .then((h) => h.jsonValue() as Promise<string>)
+    .catch(() => undefined);
+  if (!tile) {
+    failures.push(`${label}: keine Mosaik-Kachel abgelegt`);
+    return;
+  }
+  const png = Buffer.from(
+    await sharp(Buffer.from(tile.slice(tile.indexOf(",") + 1), "base64"))
+      .png()
+      .toBuffer(),
+  );
+  const lit = await litShare(png, 0, 0, 200, 150);
+  console.log(`${label}: Kachel ${(lit * 100).toFixed(1)} % hell`);
+  if (!(await colourful(png)) || lit < 0.05) failures.push(`${label}: Kachel ohne Bild`);
+}
+
 /** DoveZ-Hauptmenü ohne Logos als HTML: mindestens „Neu“, „Laden“, „Optionen“, „Exit“. */
 /** Messwerte der Lichtszene (`packages/three-kit/scripts/lightScene.ts`). */
 interface LightPass {
@@ -497,6 +537,10 @@ try {
   await checkLeaveAndReturn(leave, "verlassen", "dove", DOVE_LEVEL);
   await checkLeaveAndReturn(leave, "dovez-verlassen", "dovez", DOVEZ_LEVEL);
   await leave.close();
+  const tilePage = await browser.newPage({ viewport: { width: 800, height: 600 } });
+  watch(tilePage, "dovez-mosaik");
+  await checkDoveZMosaic(tilePage, "dovez-mosaik");
+  await tilePage.close();
   for (const [game, url, expect] of [
     ["dove", DOVE_LEVEL, "DOVE cannot start"],
     ["dovez", `${DOVEZ_LEVEL}&lang=de`, "DoveZ startet nicht"],
@@ -739,6 +783,12 @@ try {
   await page.waitForSelector('.ui-item[data-id="#/dove"]');
   await playDove(page, "offline");
   await playDoveZMenu(page, "offline-dovez");
+  // und das Level der DoveZ-Spec aus dem Cache bis ins Bild
+  await page.goto(`${ORIGIN}/${DOVEZ_LEVEL}`);
+  await page.waitForSelector("body[data-game=dovez]", { timeout: 30_000 });
+  const offlineLevel = await levelShown(page);
+  console.log(`offline-dovez: Level ${offlineLevel ? "zu sehen" : "nicht zu sehen"}`);
+  if (!offlineLevel) failures.push("offline-dovez: Level nicht zu sehen");
   await browser.close();
 } catch (err) {
   failures.push(String(err));
