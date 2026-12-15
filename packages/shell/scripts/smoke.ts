@@ -10,9 +10,10 @@
  *    Einstellungen (Sprachwechsel, Tastenbelegung) funktionieren,
  * 3. nach „Spieldaten installieren“ startet DOVE bei beendetem Server
  *    vollständig aus dem Service-Worker-Cache,
- * 4. DOVE auf three.js (`docs/specs/dove-threejs-renderer.md`): der Launcher lädt
- *    three.js nicht mit, DOVE gibt beim Verlassen seinen WebGL-Kontext frei und startet
- *    danach wieder, ohne WebGL2 erscheint ein Hinweis statt des Spiels,
+ * 4. Beide Spiele auf three.js (`docs/specs/dove-threejs-renderer.md`,
+ *    `dovez-threejs-renderer.md`): der Launcher lädt three.js nicht mit, jedes Spiel gibt
+ *    beim Verlassen seinen WebGL-Kontext frei und startet danach wieder, ohne WebGL2
+ *    erscheint ein Hinweis in der Sprache des Spiels statt des Spiels,
  * 5. 2,5D-Licht (`docs/specs/dove-25d-lighting.md`): der echte beleuchtete Shader zeichnet
  *    jede Form so hell, wie `shapeFactor` es rechnet (Szene `three-kit/scripts/lightScene.ts`).
  * Aufruf: `bun run smoke` (baut vorher mit Vite).
@@ -69,6 +70,8 @@ async function levelShown(page: Page, timeout = 15_000): Promise<boolean> {
 }
 
 const DOVE_LEVEL = "#/dove?level=1&seed=1&invincible=1&from=2100";
+/** Das Level der DoveZ-Spec (`dovez-threejs-renderer`, „Level is shown“). */
+const DOVEZ_LEVEL = "#/dovez?level=level1-1_skyfight&invincible=1&from=300";
 
 const failures: string[] = [];
 
@@ -248,34 +251,48 @@ async function playDoveOriginalHud(page: Page, label: string): Promise<void> {
 }
 
 /**
- * DOVE verlassen gibt den WebGL-Kontext frei (der alte Canvas meldet ihn verloren),
- * und DOVE startet danach fünfmal hintereinander wieder bis ins Level.
+ * Ein Spiel verlassen gibt den WebGL-Kontext frei (der alte Canvas meldet ihn verloren),
+ * und das Spiel startet danach fünfmal hintereinander wieder bis ins Level `level`.
  */
-async function checkDoveLeaveAndReturn(page: Page, label: string): Promise<void> {
+async function checkLeaveAndReturn(
+  page: Page,
+  label: string,
+  game: "dove" | "dovez",
+  level: string,
+): Promise<void> {
   type Kept = { kept?: HTMLCanvasElement | null };
-  await page.goto(`${ORIGIN}/${DOVE_LEVEL}`);
-  await page.waitForSelector("body[data-game=dove]", { timeout: 30_000 });
+  await page.goto(`${ORIGIN}/${level}`);
+  await page.waitForSelector(`body[data-game=${game}]`, { timeout: 30_000 });
   if (!(await levelShown(page))) failures.push(`${label}: Level nicht zu sehen`);
   for (let round = 1; round <= 5; round++) {
     await page.evaluate(() => {
       (window as Kept).kept = document.querySelector("canvas");
       location.hash = "#/";
     });
-    await page.waitForSelector(card("dove"), { timeout: 10_000 });
+    await page.waitForSelector(card(game), { timeout: 10_000 });
     const lost = await page.evaluate(() => {
       const gl = (window as Kept).kept?.getContext("webgl2") as WebGL2RenderingContext | null;
       return gl?.isContextLost() ?? false;
     });
     if (!lost) failures.push(`${label} ${round}: WebGL-Kontext nach dem Verlassen nicht frei`);
-    await page.evaluate((hash) => (location.hash = hash), DOVE_LEVEL);
-    await page.waitForSelector("body[data-game=dove]", { timeout: 30_000 });
+    await page.evaluate((hash) => (location.hash = hash), level);
+    await page.waitForSelector(`body[data-game=${game}]`, { timeout: 30_000 });
     if (!(await levelShown(page))) failures.push(`${label} ${round}: Level nicht zu sehen`);
   }
   console.log(`${label}: fünfmal verlassen und wieder geöffnet`);
 }
 
-/** Ohne WebGL2: DOVE zeigt einen Hinweis statt des Spiels, jede Taste führt zum Launcher. */
-async function checkDoveWithoutWebgl2(page: Page, label: string): Promise<void> {
+/**
+ * Ohne WebGL2: das Spiel zeigt einen Hinweis statt des Spiels, der `expect` enthält (die
+ * Sprache des Spiels), jede Taste führt zum Launcher.
+ */
+async function checkWithoutWebgl2(
+  page: Page,
+  label: string,
+  game: "dove" | "dovez",
+  url: string,
+  expect: string,
+): Promise<void> {
   await page.addInitScript(() => {
     const original = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function (
@@ -288,16 +305,17 @@ async function checkDoveWithoutWebgl2(page: Page, label: string): Promise<void> 
         : (original as (...a: unknown[]) => unknown).call(this, type, ...rest);
     } as typeof original;
   });
-  await page.goto(`${ORIGIN}/${DOVE_LEVEL}`);
+  await page.goto(`${ORIGIN}/${url}`);
   const notice = await page
     // der Ladebildschirm der Shell ist ebenfalls ein Hinweis: auf den Text warten
     .waitForSelector(".ui-screen[data-kind=notice]:has-text('WebGL 2')", { timeout: 30_000 })
     .catch(() => null);
   const text = (await notice?.textContent()) ?? "";
   console.log(`${label}: „${text.slice(0, 60)}…“`);
-  if (!text.includes("WebGL 2")) failures.push(`${label}: kein Hinweis auf WebGL 2 (${text})`);
+  if (!text.includes("WebGL 2") || !text.includes(expect))
+    failures.push(`${label}: kein Hinweis auf WebGL 2 mit „${expect}“ (${text})`);
   await page.keyboard.press("Enter");
-  const back = await page.waitForSelector(card("dove"), { timeout: 10_000 }).catch(() => null);
+  const back = await page.waitForSelector(card(game), { timeout: 10_000 }).catch(() => null);
   if (!back) failures.push(`${label}: nicht zurück im Launcher`);
 }
 
@@ -476,12 +494,21 @@ try {
   // 1a00. DOVE verlassen und wieder öffnen; ohne WebGL2 ein Hinweis
   const leave = await browser.newPage({ viewport: { width: 640, height: 480 } });
   watch(leave, "verlassen");
-  await checkDoveLeaveAndReturn(leave, "verlassen");
+  await checkLeaveAndReturn(leave, "verlassen", "dove", DOVE_LEVEL);
+  await checkLeaveAndReturn(leave, "dovez-verlassen", "dovez", DOVEZ_LEVEL);
   await leave.close();
-  const noGl = await browser.newPage({ viewport: { width: 640, height: 480 } });
-  watch(noGl, "ohne-webgl2");
-  await checkDoveWithoutWebgl2(noGl, "ohne-webgl2");
-  await noGl.close();
+  for (const [game, url, expect] of [
+    ["dove", DOVE_LEVEL, "DOVE cannot start"],
+    ["dovez", `${DOVEZ_LEVEL}&lang=de`, "DoveZ startet nicht"],
+    ["dovez", `${DOVEZ_LEVEL}&lang=en`, "DoveZ cannot start"],
+    ["dovez", `${DOVEZ_LEVEL}&lang=ru`, "DoveZ не запускается"],
+  ] as const) {
+    const noGl = await browser.newPage({ viewport: { width: 640, height: 480 } });
+    const label = `ohne-webgl2 ${game} ${url.slice(-7)}`;
+    watch(noGl, label);
+    await checkWithoutWebgl2(noGl, label, game, url, expect);
+    await noGl.close();
+  }
   await checkLighting(browser);
 
   // 1a0. Tastenbelegung „WASD + rechte Hand“
