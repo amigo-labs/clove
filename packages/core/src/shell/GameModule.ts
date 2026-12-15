@@ -76,6 +76,12 @@ export type ScaleMode = "integer" | "fit" | "smooth";
  */
 export type RenderResolution = "original" | "xbr" | "hd";
 
+/**
+ * Grafikqualität der 2,5D-Darstellung: `high` mit Licht, Schatten und extrudierten
+ * Seiten, `low` ohne (schwache Geräte). Die Shell löst ihre Einstellung „Auto“ auf.
+ */
+export type GraphicsQuality = "low" | "high";
+
 /** Fensterereignis der Shell: die Darstellung hat sich geändert, neu einpassen. */
 export const DISPLAY_EVENT = "clove:display";
 /** Canvas-Ereignis des Pixi-Kits nach jedem Einpassen (Größe oder sichtbarer Ausschnitt geändert). */
@@ -117,6 +123,8 @@ export interface GameHost {
   readonly scaleMode?: () => ScaleMode;
   /** Renderauflösung nach der Einstellung der Shell, wie `scaleMode` gelesen. */
   readonly resolution?: () => RenderResolution;
+  /** Grafikqualität (2,5D), live gelesen; fehlt sie, gilt `high`. */
+  readonly graphics?: () => GraphicsQuality;
   /** Anzahl der Pads mit Vibrationsmotor (für die Optionen des Spiels). */
   readonly rumblePads?: () => number;
   /**

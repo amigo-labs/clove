@@ -84,6 +84,7 @@ export type {
   GameInstance,
   GameModule,
   GamepadBindings,
+  GraphicsQuality,
   HudIcon,
   HudMessage,
   HudMeter,
