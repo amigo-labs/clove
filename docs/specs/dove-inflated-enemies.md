@@ -27,8 +27,12 @@ camera, the picture of the flat view, the simulation and the assets stay as they
 - **Enemy atlases** — the images `image/feinde<n>` of each level; they hold the enemies and
   the boss parts.
 - **Inflated** — normals from the distance of each opaque pixel (alpha ≥ 32) to the outline
-  of its sprite: a quarter-circle profile up to 8 pixels from the edge, flat beyond, plus a
+  of its sprite: a quarter-circle profile up to 14 pixels from the edge, flat beyond, plus a
   little relief from the brightness so the painted details stay visible.
+- **Body lighting** — inflated sprites are lit more strongly than the rest: the key light
+  acts 2.6 times as strongly on them, they may fall down to 30 % brightness on the side away
+  from it, and they get a highlight like the spheres of `dove-25d-lighting` (owner,
+  2026-12-15: the first version showed „no difference"; the strong one was chosen).
 - **Graphics quality**, **key light** — as in `dove-25d-lighting`.
 
 ## Scope
@@ -51,10 +55,11 @@ camera, the picture of the flat view, the simulation and the assets stay as they
 ## Acceptance criteria
 
 - [ ] AC-01 (state): While the graphics quality is High, an enemy or boss part is lit as an
-      inflated body: of two pixels of the same colour, one within 8 pixels of the upper-left
-      edge of its silhouette and one within 8 pixels of the lower-right edge, the upper-left
-      one is drawn brighter, and in the inside of a body wider than 16 pixels the surface
-      faces the viewer.
+      inflated body with body lighting: of two pixels of the same colour, one within 14
+      pixels of the upper-left edge of its silhouette and one within 14 pixels of the
+      lower-right edge, the upper-left one is drawn brighter, the lower-right one can be as
+      dark as 30 %, and in the inside of a body wider than 28 pixels the surface faces the
+      viewer.
 - [ ] AC-02 (always): Only the enemy atlases are inflated; every other image keeps the
       relief of `dove-25d-lighting`.
 - [ ] AC-03 (always): How round a body is depends on its outline, not on its colours: two
@@ -78,7 +83,7 @@ camera, the picture of the flat view, the simulation and the assets stay as they
 
 | Assumption | Reason | Risk |
 | ---------- | ------ | ---- |
-| An 8-pixel profile reads as rounded on enemies of 20–80 pixels | Prototype pictures of 2026-12-15, shown to the owner | Too flat or too bulgy on some enemies; one number to change |
+| A 14-pixel profile with body lighting reads as rounded on enemies of 20–80 pixels | Prototype pictures of 2026-12-15 (original, medium, strong); the owner asked for more than the first | Too bulgy on small enemies; the numbers are constants |
 | Computing the normals at load time is fast enough | Two passes of a chamfer distance over an atlas of at most a few hundred thousand pixels | A visible pause at level start on slow devices; then it moves to a worker |
 
 ## Open questions
@@ -98,5 +103,7 @@ camera, the picture of the flat view, the simulation and the assets stay as they
 
 ## Decisions
 
+- 2026-12-15 (revision): Stronger: 14-pixel profile and body lighting (owner: „I really
+  don't see a difference, can it be better?").
 - 2026-12-15: Derived bodies instead of 3D models (owner); real models remain a later
   option with its own spec and a rights decision.
