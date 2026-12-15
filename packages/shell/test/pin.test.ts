@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import type { ProbeEntity } from "@clove/core";
 import { createPinClock, distanceTo, nearby } from "../src/debug/pin";
-import { pinId } from "../src/debug/pinTypes";
+import { type Pin, pinId } from "../src/debug/pinTypes";
+import { LEAD, reshotOf } from "../scripts/pinShot";
 
 const box = (index: number, x: number, y: number, w = 10, h = 10): ProbeEntity => ({
   kind: "enemy",
@@ -50,5 +51,53 @@ describe("Verifikations-Pins", () => {
 
   test("Kennung aus der Uhrzeit, sortierbar", () => {
     expect(pinId(new Date(2026, 11, 8, 14, 15, 2, 7))).toBe("20261208-141502-007");
+  });
+});
+
+/** Ein Pin eines DOVE-Levels mit den URL-Optionen `options`. */
+const pin = (options: Record<string, string>) =>
+  ({
+    id: "p",
+    game: "dove",
+    level: "1",
+    tick: 2250,
+    seed: 7,
+    note: "n",
+    options,
+    position: { x: 1, y: 2 },
+    display: {
+      hud: "modern",
+      scale: "fit",
+      resolution: "original",
+      scanlines: false,
+      motion: "auto",
+      viewport: { width: 640, height: 480 },
+    },
+    input: { autofire: true, pointer: true },
+    reproduction: "approximate",
+  }) as unknown as Pin;
+
+describe("Pin nachstellen", () => {
+  test("über das Menü gestartet: die Ansicht view=flat bleibt erhalten", () => {
+    const url = reshotOf(pin({ view: "flat" }), undefined).url;
+    const params = new URLSearchParams(url.slice(url.indexOf("?") + 1));
+    expect(params.get("view")).toBe("flat");
+    expect(params.get("level")).toBe("1");
+    expect(params.get("from")).toBe(String(2250 - LEAD));
+  });
+
+  test("per URL gestartet: alle Optionen bleiben, ohne nosound", () => {
+    const url = reshotOf(
+      pin({ level: "1", from: "2100", view: "flat", nosound: "1" }),
+      undefined,
+    ).url;
+    const params = new URLSearchParams(url.slice(url.indexOf("?") + 1));
+    expect(params.get("view")).toBe("flat");
+    expect(params.has("nosound")).toBe(false);
+  });
+
+  test("ohne view bleibt die 2,5D-Ansicht", () => {
+    const url = reshotOf(pin({}), undefined).url;
+    expect(url.includes("view=")).toBe(false);
   });
 });
