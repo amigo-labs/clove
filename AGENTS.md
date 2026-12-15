@@ -13,18 +13,18 @@ against the running original is pending (`docs/playtest-checklist.md`).
 
 - **TypeScript only**, Bun workspaces (runtime, tests), `tsc` strict with
   `noUncheckedIndexedAccess`, oxlint (lint) + oxfmt (format), Vite for the shell,
-  three.js for the levels of DOVE, PixiJS 8 for DoveZ — the migration to three.js and a
-  2.5D view is in progress (design spec „Renderer three.js“, spec index).
+  three.js for the levels of both games (PixiJS was removed, `remove-pixi`); DoveZ's 2.5D
+  view is in progress (design spec „Renderer three.js“, spec index).
 - `packages/formats` (`@clove/formats`) — pure parsers/serializers, `Uint8Array → object`
   and back. Isomorphic: no `node:*`, no Bun API, no sharp.
 - `packages/core` (`@clove/core`) — mechanics-free building blocks: fixed-step loop, Q16.16
   (`fx.ts`), `Rng`, hash, `Replay`, `AssetStore`/`Manifest`, i18n, save file, key bindings,
   the `GameModule`/`GameHost` contract and the HTML screen descriptions (`shell/ui.ts`).
-  No Pixi, no DOM, isomorphic like `formats`.
-- `packages/pixi-kit` — Pixi adapter (scaling, textures, xBR); DoveZ only, until `remove-pixi`.
-- `packages/three-kit` — three.js adapter (scaling, textures, xBR, sprite batch); DOVE.
+  No renderer, no DOM, isomorphic like `formats`.
+- `packages/three-kit` — three.js adapter (scaling, textures, xBR, sprite batch, depth,
+  light); both games. DoveZ's own 2D drawing layer on top of it is `game-dovez/src/render/gfx.ts`.
 - `packages/audio` — audio bus, effects pool, module player, stream player.
-- `packages/game-dove` — DOVE: simulation in `src/sim` (Pixi-free), renderer, flow, replays.
+- `packages/game-dove` — DOVE: simulation in `src/sim` (renderer-free), renderer, flow, replays.
 - `packages/game-dovez` — DoveZ: simulation in `src/sim`, campaign and screens in `src/game`,
   renderer, debug views.
 - `packages/shell` — launcher (Vite, the only deploy target): routing, settings, HTML UI,
@@ -101,8 +101,9 @@ The replays are the complete regression net. Breaking these breaks them.
    canvas from `boot()` on. A game never touches `location`, `document.title` or creates
    canvas or AudioContext. Screens outside the levels are described as data (`UiScreen`)
    and drawn by the shell; the shell has no game-specific pages.
-4. Everything in the canvas uses the original bitmap fonts, never a Pixi `Text` with a
-   canvas font.
+4. Everything in the canvas uses the original bitmap fonts, never a text in a canvas
+   font; the one exception is what the original draws with GDI (DoveZ's ticker and key
+   hint, `gfx.Label`).
 5. No import cycles (`import/no-cycle`), no `any`, type-only imports as `import type`.
 
 ## Hard rules — assets
@@ -123,8 +124,8 @@ The replays are the complete regression net. Breaking these breaks them.
 
 ## Hard rules — budget and generated documents
 
-1. **Size budget** (`scripts/budget.ts`, CI job `smoke`): JS in total under 500 KB gzip
-   (450 KB again after `remove-pixi`; raised while PixiJS and three.js ship side by side),
+1. **Size budget** (`scripts/budget.ts`, CI job `smoke`): JS in total under 450 KB gzip
+   (it was 500 KB while PixiJS and three.js shipped side by side; `remove-pixi` restored it),
    every single chunk under 120 KB gzip, `index.html` under 20 KB. Debug tools are loaded
    with a dynamic `import()` behind a URL option or kept out of the build.
 2. `docs/measurements/dovez-levels.md` is generated (`bun run levels:report`); CI fails
@@ -184,11 +185,10 @@ The replays are the complete regression net. Breaking these breaks them.
   buffer. Only pin mode turns that on; a screenshot from a script uses Playwright.
 - **The shell environment of a browser script does not carry over** between commands of an
   agent: set `CLOVE_CHROMIUM` in the same command line as `bun run smoke` / `pin:drive`.
-- **Do not force PixiJS or game code into named chunks** (`codeSplitting.groups` in
-  `packages/shell/vite.config.ts`): grouping them, with or without their dependencies,
-  broke the module order at runtime and DoveZ did not start. Only three.js's own two files
-  are grouped. DoveZ's largest chunk is ~117 KB gzip of the 120 KB per-file limit until
-  `remove-pixi`; it stays under it because DoveZ loads its game and debug views lazily.
+- **Do not force game code into named chunks** (`codeSplitting.groups` in
+  `packages/shell/vite.config.ts`): grouping game code (then with PixiJS), with or without
+  its dependencies, broke the module order at runtime and DoveZ did not start. Only
+  three.js's own two files are grouped; DoveZ loads its game and debug views lazily.
 - **Code comments and test names are German**, documentation and specs are English.
 
 ## Workflow
@@ -247,7 +247,7 @@ What the shared spec skills (`spec`, `spec-build`, `spec-check`, `spec-extract`,
 - **Conventions** — the hard rules above. Code comments and test names in German, as in
   the existing code; exported functions carry a doc comment. User-visible strings go
   through the text tables of the game or shell (`texts.ts`, `lang.ts`), never inline.
-  Forbidden: suppressions, skipped tests, `any`, a Pixi or DOM access in `sim/**`, a
+  Forbidden: suppressions, skipped tests, `any`, a renderer or DOM access in `sim/**`, a
   hand-edited asset, a changed golden hash without a stated reason. Done means:
   `bun run check` green, `bun run smoke` green when the shell or a game's `GameModule`
   changed, generated documents up to date.
@@ -259,7 +259,7 @@ What the shared spec skills (`spec`, `spec-build`, `spec-check`, `spec-extract`,
 - **Sizing** — one session builds about one M task (~400 changed lines); larger work is
   split into several specs.
 - **Commits** — subject as in `git log`: Conventional Commits prefix, scope by package or
-  game (`shell`, `core`, `dove`, `dovez`, `assetkit`, `formats`, `pixi-kit`, `audio`, `ci`,
+  game (`shell`, `core`, `dove`, `dovez`, `assetkit`, `formats`, `three-kit`, `audio`, `ci`,
   `docs`). A hash regeneration never shares a commit with an unrelated change. Example:
   `feat(shell): store saves in IndexedDB (AC-01, AC-02)`.
 - **Language** — specs, documentation and commit messages in English; code comments and

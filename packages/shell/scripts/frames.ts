@@ -183,7 +183,7 @@ const SHOTS: readonly Shot[] = [
   { name: "dove-1-auto", url: DOVE_1, ticks: 150 },
 ];
 
-/** Tickzähler der Messstellen in `@clove/pixi-kit` (ohne Zurücksetzen je Bild). */
+/** Tickzähler der Messstellen in `@clove/three-kit` (ohne Zurücksetzen je Bild). */
 function probe(): void {
   (globalThis as Record<string, unknown>)["cloveProbe"] = { sim: 0, draw: 0, ticks: 0 };
 }

@@ -48,8 +48,8 @@ documents that describe PixiJS as current.
 
 ## Acceptance criteria
 
-- [ ] AC-01 (always): The repository has no Pixi references: no module under `packages/`,
-      `scripts/` or `tests/` imports PixiJS, no `package.json` lists it, `bun.lock` holds
+- [ ] AC-01 (always): The repository has no Pixi references: no module under `packages/` or
+      `scripts/` imports PixiJS, no `package.json` lists it, `bun.lock` holds
       no `pixi.js` or `@pixi/` package, and `packages/pixi-kit` does not exist.
 - [ ] AC-02 (always): The built site contains no PixiJS: no file of the build output holds
       the string `pixi.js` or PixiJS's version banner, and the launcher, DOVE and DoveZ

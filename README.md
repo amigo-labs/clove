@@ -167,7 +167,7 @@ or finger uses it:
   likewise, but scales up via an xBR shader (rounds off the stair-stepping on diagonal edges),
   „HD" draws at the screen's resolution (rotations, cross-fades,
   lines and text sharper). DOVE looks the same in HD: it draws only
-  unrotated sprites on whole pixels. Pixi wants the fast GPU
+  unrotated sprites on whole pixels. The games want the fast GPU
   (`high-performance`); if the browser draws without a graphics card, the
   „Display" page points this out.
 - **Comfort:** DOVE pauses on focus loss; free key binding (see
@@ -202,8 +202,8 @@ only, no worker script): `wrangler.jsonc` in the root directory builds with
 | `original-dovez/` | Original installation DoveZ — **not in the repo**, place locally (see below) |
 | `packages/formats/` | `@clove/formats` — pure parsers/serializers, without I/O |
 | `packages/core/`  | `@clove/core` — mechanics-free building blocks: tick, Q16.16, Rng, Hash, Replay, Assets, i18n, save file, `GameModule` |
-| `packages/pixi-kit/` | `@clove/pixi-kit` — Pixi adapter: integer scaling, textures |
-| `packages/game-dove/` | `@clove/game-dove` — DOVE: simulation (`src/sim`, Pixi-free), renderer, replays |
+| `packages/three-kit/` | `@clove/three-kit` — three.js adapter of both games: scaling, textures, xBR, sprite batch, depth and light |
+| `packages/game-dove/` | `@clove/game-dove` — DOVE: simulation (`src/sim`, renderer-free), renderer, replays |
 | `packages/game-dovez/` | `@clove/game-dovez` — DoveZ (M8 in progress): `#/dovez` logos, intro, main menu (HTML) and campaign (`nointro=1` straight to the menu, `video=0` without videos); without the menu `step=<n>` from instruction n, `load=<1…21>` save, `level=…&from=…` a single level; Esc pause, no lives means Continue (`screen=continue\|pause\|save\|credits\|love` for visual checks); debug views |
 | `packages/shell/` | `@clove/shell` — launcher (Vite): routing, settings, gamepad, saves, service worker |
 | `packages/assetkit/` | `@clove/assetkit` — asset pipeline (Bun, sharp) |
