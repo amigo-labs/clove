@@ -301,7 +301,6 @@ async function checkDoveWithoutWebgl2(page: Page, label: string): Promise<void> 
   if (!back) failures.push(`${label}: nicht zurück im Launcher`);
 }
 
-/** DoveZ-Hauptmenü ohne Logos als HTML: mindestens „Neu“, „Laden“, „Optionen“, „Exit“. */
 /** Messwerte der Lichtszene (`packages/three-kit/scripts/lightScene.ts`). */
 interface LightPass {
   readonly maxError: number;
@@ -382,6 +381,7 @@ async function checkLighting(browser: Browser): Promise<void> {
   console.log(`licht: ${checks.filter(([, ok]) => ok).length} / ${checks.length} Prüfungen`);
 }
 
+/** DoveZ-Hauptmenü ohne Logos als HTML: mindestens „Neu“, „Laden“, „Optionen“, „Exit“. */
 async function playDoveZMenu(page: Page, label: string): Promise<number> {
   await page.setViewportSize({ width: 800, height: 600 });
   await page.goto(`${ORIGIN}/#/dovez?nointro=1`);

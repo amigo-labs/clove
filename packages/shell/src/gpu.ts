@@ -9,8 +9,8 @@ let software: boolean | undefined;
  * gesperrt)? Einmal mit Wegwerf-Kontexten geprüft: am Renderer-Namen (Firefox
  * nennt ihn direkt, Chrome und Safari nur über `WEBGL_debug_renderer_info`), sonst
  * daran, dass ein Kontext mit `failIfMajorPerformanceCaveat` verweigert wird.
- * `undefined` ohne WebGL. Nur ein Hinweis für die Einstellungen; das Spiel
- * zeichnet unabhängig davon gleich.
+ * `undefined` ohne WebGL. Ein Hinweis in den Einstellungen, und „Grafik: Auto“ wird
+ * damit niedrig (`graphicsQuality`).
  */
 export function softwareRendering(): boolean | undefined {
   if (probed) return software;
