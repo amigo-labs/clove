@@ -5,8 +5,11 @@
  * soll, zwei Renderer aber nicht bitgleich runden und mischen
  * (`docs/specs/dove-threejs-renderer.md`, AC-02).
  * Aufruf: `bun scripts/frames-compare.ts <Referenz> <Neu> [--only=<Teil des Namens>]
- * [--max=<Anteil in Prozent, Vorgabe 0.5>]`; Exit 1, wenn eine Szene darüber liegt,
- * die Größen abweichen oder ein Bild fehlt.
+ * [--max=<Anteil in Prozent, Vorgabe 0.5>] [--min=<Anteil in Prozent>] [--bottom=<Anteil
+ * der Bildhöhe>] [--suffix=<Endung der neuen Bilder>]`; Exit 1, wenn eine Szene über
+ * `max` oder unter `min` liegt, die Größen abweichen oder ein Bild fehlt. `bottom` vergleicht
+ * nur den unteren Streifen (z. B. das HUD), `suffix` vergleicht `name.png` mit
+ * `name<suffix>.png` (z. B. 2,5D gegen `-flat`).
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -86,13 +89,15 @@ export function decodePng(bytes: Uint8Array): Rgba {
 
 /**
  * Anteil (0…1) der Pixel, die in mindestens einem Kanal um mehr als `TOLERANCE`
- * abweichen; `undefined`, wenn die Größen verschieden sind.
+ * abweichen; `undefined`, wenn die Größen verschieden sind. `bottom` (0…1): nur der
+ * untere Streifen dieses Anteils der Bildhöhe.
  */
-export function differingShare(a: Rgba, b: Rgba): number | undefined {
+export function differingShare(a: Rgba, b: Rgba, bottom = 1): number | undefined {
   if (a.width !== b.width || a.height !== b.height) return undefined;
-  const pixels = a.width * a.height;
+  const firstRow = a.height - Math.round(a.height * bottom);
+  const pixels = a.width * (a.height - firstRow);
   let differing = 0;
-  for (let i = 0; i < pixels * 4; i += 4) {
+  for (let i = firstRow * a.width * 4; i < a.width * a.height * 4; i += 4) {
     for (let k = 0; k < 4; k++) {
       if (Math.abs(a.data[i + k]! - b.data[i + k]!) > TOLERANCE) {
         differing++;
@@ -115,8 +120,12 @@ if (import.meta.main) {
   }
   const only = opt("only");
   const max = Number(opt("max") ?? 0.5) / 100;
+  const min = Number(opt("min") ?? 0) / 100;
+  const bottom = Number(opt("bottom") ?? 1);
+  const suffix = opt("suffix") ?? "";
   const names = readdirSync(refDir)
     .filter((f) => f.endsWith(".png") && (!only || f.includes(only)))
+    .filter((f) => !suffix || !f.endsWith(`${suffix}.png`))
     .toSorted();
   let failed = 0;
   for (const name of names) {
@@ -124,13 +133,14 @@ if (import.meta.main) {
     try {
       const share = differingShare(
         decodePng(readFileSync(join(refDir, name))),
-        decodePng(readFileSync(join(newDir, name))),
+        decodePng(readFileSync(join(newDir, name.replace(/\.png$/, `${suffix}.png`)))),
+        bottom,
       );
       if (share === undefined) line = "Größe verschieden";
       else line = `${(share * 100).toFixed(3)} % der Pixel verschieden`;
-      if (share === undefined || share > max) {
+      if (share === undefined || share > max || share < min) {
         failed++;
-        line += "  ← über der Grenze";
+        line += share !== undefined && share < min ? "  ← zu gleich" : "  ← über der Grenze";
       }
     } catch (e) {
       failed++;
@@ -143,7 +153,9 @@ if (import.meta.main) {
     process.exit(1);
   }
   console.log(
-    failed ? `${failed} Szene(n) über ${max * 100} %.` : `Alle ${names.length} Szenen gleich.`,
+    failed
+      ? `${failed} Szene(n) außerhalb von ${min * 100}–${max * 100} %.`
+      : `Alle ${names.length} Szenen innerhalb von ${min * 100}–${max * 100} %.`,
   );
   process.exit(failed ? 1 : 0);
 }

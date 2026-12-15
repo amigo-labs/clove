@@ -60,4 +60,12 @@ describe("Bildvergleich der Referenzbilder", () => {
       undefined,
     );
   });
+
+  test("nur der untere Streifen zählt, wenn er gewählt ist", () => {
+    const a = image(1, 4, [0, 0, 0, 255]);
+    const b = image(1, 4, [0, 0, 0, 255]);
+    b.data[0] = 200; // oberste Zeile verschieden
+    expect(differingShare(a, b)).toBe(0.25);
+    expect(differingShare(a, b, 0.5)).toBe(0);
+  });
 });
