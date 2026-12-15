@@ -1,6 +1,5 @@
-import { followResolution } from "@clove/pixi-kit";
-import { Container, Rectangle, RenderTexture, Sprite, Texture, type Renderer } from "pixi.js";
 import type { Capture, Copy, EnvList, RenderTarget } from "../sim/envDraw";
+import { Container, type Painter, RenderTex, Sprite, Tex } from "./gfx";
 import { StripMesh, type StripTexture } from "./StripMesh";
 
 /**
@@ -8,7 +7,7 @@ import { StripMesh, type StripTexture } from "./StripMesh";
  * ohne Clear), Hintergrund 3 und die Beam-/Nova-Spuren legen nur einen
  * Schleier über das vorige Bild, Wasser und Flucht verschieben Streifen des
  * bisherigen Bildes, Glühen, Gewitter und Standbild erfassen es in
- * Render-Ziele. Hier ist er eine dauerhafte `RenderTexture`, in die jeder
+ * Render-Ziele. Hier ist er ein dauerhaftes Render-Ziel, in das jeder
  * Frame seine Ebenen ohne Löschen zeichnet; zwischen den Ebenen laufen die
  * Erfassungs- und Kopierbefehle der Umgebung (`sim/envDraw.ts`).
  */
@@ -22,29 +21,30 @@ const H = 600;
 
 export class Compositor {
   /** Backbuffer `Me.1E4`, bilinear gelesen (Erfassen in `blur`). */
-  readonly bb = RenderTexture.create({ width: W, height: H, scaleMode: "linear" });
+  readonly bb = new RenderTex(W, H, true);
   /** `Me.770` `blur` (64×64, gestreckt bilinear gezeichnet) und `Me.774` Standbild (`blur3`). */
-  private readonly targets: Record<RenderTarget, RenderTexture> = {
-    blur: RenderTexture.create({ width: 64, height: 64, scaleMode: "linear" }),
-    lens: RenderTexture.create({ width: 64, height: 64, scaleMode: "linear" }),
-    still: RenderTexture.create({ width: W, height: H, scaleMode: "nearest" }),
+  private readonly targets: Record<RenderTarget, RenderTex> = {
+    blur: new RenderTex(64, 64, true),
+    lens: new RenderTex(64, 64, true),
+    still: new RenderTex(W, H, false),
   };
   /** Kopie für `BltFast` Backbuffer → Backbuffer. */
-  private readonly tmp = RenderTexture.create({ width: W, height: H, scaleMode: "nearest" });
+  private readonly tmp = new RenderTex(W, H, false);
   private readonly run = new Container();
   private readonly one = new Container();
-  private readonly frames = new Map<string, Texture>();
+  private readonly frames = new Map<string, Tex>();
   private readonly copies: Sprite[] = [];
   private readonly meshes: StripMesh[] = [];
   private meshesUsed = 0;
   private readonly runs: Container[] = [];
   private runsUsed = 0;
 
-  constructor(private readonly pixi: Renderer) {}
+  constructor(private readonly painter: Painter) {}
 
   /** Render-Ziel als Streifen-Textur (`@blur`, `@still`). */
   targetTexture(t: RenderTarget): StripTexture {
-    return { id: `@${t}`, texture: this.targets[t], frame: [0, 0, 1, 1], wrap: false };
+    const source = this.targets[t];
+    return { id: `@${t}`, source, tex: new Tex(source), frame: [0, 0, 1, 1], wrap: false };
   }
 
   /**
@@ -53,9 +53,9 @@ export class Compositor {
    * `lens` bleiben 64 × 64 wie im Original (der Weichzeichner lebt davon).
    */
   begin(): void {
-    followResolution(this.pixi, this.bb, true);
-    followResolution(this.pixi, this.targets.still, true);
-    followResolution(this.pixi, this.tmp, false);
+    this.painter.follow(this.bb, true);
+    this.painter.follow(this.targets.still, true);
+    this.painter.follow(this.tmp, false);
     this.meshesUsed = 0;
     for (let i = 0; i < this.runsUsed; i++) this.runs[i]!.removeChildren();
     this.runsUsed = 0;
@@ -111,7 +111,7 @@ export class Compositor {
     const flush = () => {
       if (pending.length === 0) return;
       for (const c of pending) this.run.addChild(c);
-      this.pixi.render({ container: this.run, target: this.bb, clear: false });
+      this.painter.render(this.run, this.bb, false);
       this.run.removeChildren();
       pending.length = 0;
     };
@@ -126,11 +126,11 @@ export class Compositor {
     flush();
   }
 
-  private frame(x: number, y: number, w: number, h: number): Texture {
+  private frame(x: number, y: number, w: number, h: number): Tex {
     const id = `${x},${y},${w},${h}`;
     let t = this.frames.get(id);
     if (!t) {
-      t = new Texture({ source: this.bb.source, frame: new Rectangle(x, y, w, h) });
+      t = new Tex(this.bb, { x, y, width: w, height: h });
       this.frames.set(id, t);
     }
     return t;
@@ -143,18 +143,16 @@ export class Compositor {
     const s = new Sprite(this.frame(x, y, w, h));
     if (c.target !== "still") s.scale.set(64 / w, 64 / h);
     this.one.addChild(s);
-    this.pixi.render({ container: this.one, target, clear: true });
+    this.painter.render(this.one, target, true);
     this.one.removeChildren();
-    s.destroy();
     if (c.tex) {
       // `BltFast(0, 0, a_kreis3, Farbschlüssel)`: das Bild deckt das ganze Ziel
-      const o = new Sprite(c.tex.texture);
+      const o = new Sprite(c.tex.tex);
       o.width = target.width;
       o.height = target.height;
       this.one.addChild(o);
-      this.pixi.render({ container: this.one, target, clear: false });
+      this.painter.render(this.one, target, false);
       this.one.removeChildren();
-      o.destroy();
     }
   }
 
@@ -175,46 +173,38 @@ export class Compositor {
       y1 = Math.max(y1, Math.ceil(sy + Math.max(1, h)));
     }
     // die GPU-Kopie zählt in Pixeln des Ziels (in HD ein Vielfaches)
-    const r = this.bb.source.resolution;
+    const r = this.bb.resolution;
     x0 = Math.max(0, x0) * r;
     y0 = Math.max(0, y0) * r;
     x1 = Math.min(W, x1) * r;
     y1 = Math.min(H, y1) * r;
-    if (x1 > x0 && y1 > y0)
-      this.pixi.renderTarget.copyToTexture(
-        this.bb,
-        this.tmp,
-        { x: x0, y: y0 },
-        { width: x1 - x0, height: y1 - y0 },
-        { x: x0, y: y0 },
-      );
+    if (x1 > x0 && y1 > y0) this.painter.copy(this.bb, this.tmp, x0, y0, x1, y1);
     c.rects.forEach(([sx, sy, w, h, dx, dy], i) => {
       let s = this.copies[i];
       if (!s) {
-        s = new Sprite(new Texture({ source: this.tmp.source, frame: new Rectangle(0, 0, 1, 1) }));
+        s = new Sprite(new Tex(this.tmp, { x: 0, y: 0, width: 1, height: 1 }));
         this.copies.push(s);
       }
-      const t = s.texture;
-      t.frame.x = sx;
-      t.frame.y = sy;
-      t.frame.width = Math.max(1, w);
-      t.frame.height = Math.max(1, h);
-      t.updateUvs();
+      const f = s.texture.frame;
+      f.x = sx;
+      f.y = sy;
+      f.width = Math.max(1, w);
+      f.height = Math.max(1, h);
       s.position.set(dx, dy);
       this.one.addChild(s);
     });
-    this.pixi.render({ container: this.one, target: this.bb, clear: false });
+    this.painter.render(this.one, this.bb, false);
     this.one.removeChildren();
   }
 
   destroy(): void {
     for (const m of this.meshes) m.destroy();
-    for (const s of this.copies) s.destroy({ texture: true });
-    for (const t of this.frames.values()) t.destroy(false);
-    this.bb.destroy(true);
-    this.tmp.destroy(true);
-    this.targets.blur.destroy(true);
-    this.targets.lens.destroy(true);
-    this.targets.still.destroy(true);
+    this.copies.length = 0;
+    this.frames.clear();
+    this.bb.destroy();
+    this.tmp.destroy();
+    this.targets.blur.destroy();
+    this.targets.lens.destroy();
+    this.targets.still.destroy();
   }
 }

@@ -117,21 +117,22 @@ describe("isomorphe Pakete bleiben I/O-frei", () => {
 });
 
 /**
- * DOVE zeichnet mit three.js (`docs/specs/dove-threejs-renderer.md`): kein Modul des Spiels
- * kennt Pixi, und sein Paket hängt nicht davon ab — DoveZ allein hält Pixi bis `remove-pixi`.
+ * Beide Spiele zeichnen mit three.js (`docs/specs/dove-threejs-renderer.md`,
+ * `docs/specs/dovez-threejs-renderer.md`): kein Modul eines Spiels kennt Pixi, und kein
+ * Paket eines Spiels hängt davon ab. `remove-pixi` entfernt danach die Pakete selbst.
  */
-describe("DOVE ohne Pixi", () => {
-  test("kein Modul von game-dove importiert Pixi", async () => {
+describe.each(["game-dove", "game-dovez"])("%s ohne Pixi", (pkgName) => {
+  test("kein Modul des Spiels importiert Pixi", async () => {
     const found: string[] = [];
-    for await (const file of new Glob("packages/game-dove/src/**/*.ts").scan(ROOT)) {
+    for await (const file of new Glob(`packages/${pkgName}/src/**/*.ts`).scan(ROOT)) {
       const source = await Bun.file(join(ROOT, file)).text();
       if (/\bfrom\s+["'](?:pixi\.js|@pixi\/|@clove\/pixi-kit)/.test(source)) found.push(file);
     }
     expect(found).toEqual([]);
   });
 
-  test("das Paket von DOVE nennt weder pixi.js noch @clove/pixi-kit", async () => {
-    const pkg = (await Bun.file(join(ROOT, "packages/game-dove/package.json")).json()) as {
+  test("das Paket des Spiels nennt weder pixi.js noch @clove/pixi-kit", async () => {
+    const pkg = (await Bun.file(join(ROOT, `packages/${pkgName}/package.json`)).json()) as {
       dependencies?: Record<string, string>;
       devDependencies?: Record<string, string>;
     };

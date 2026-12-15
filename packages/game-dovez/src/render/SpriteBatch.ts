@@ -1,4 +1,4 @@
-import { type Container, Sprite, type Texture } from "pixi.js";
+import { type Container, Sprite, type Tex } from "./gfx";
 
 interface DrawOptions {
   /** Farbe 0…1 je Kanal (D3D-Sprites), Vorgabe weiß. */
@@ -42,8 +42,6 @@ export function scratchOptions(): { -readonly [K in keyof DrawOptions]-?: DrawOp
  */
 export class SpriteBatch {
   private readonly sprites: Sprite[] = [];
-  /** Zuletzt gesetzte Farbe je Sprite: Pixis `tint` rechnet bei jeder Zuweisung um. */
-  private readonly tints: number[] = [];
   private used = 0;
 
   constructor(readonly layer: Container) {}
@@ -52,14 +50,13 @@ export class SpriteBatch {
     this.used = 0;
   }
 
-  put(texture: Texture, x: number, y: number, o: DrawOptions = PLAIN): Sprite {
+  put(texture: Tex, x: number, y: number, o: DrawOptions = PLAIN): Sprite {
     const i = this.used;
     let s = this.sprites[i];
     if (!s) {
       s = new Sprite(texture);
       s.anchor.set(0.5, 0.5);
       this.sprites.push(s);
-      this.tints.push(0xffffff);
       this.layer.addChild(s);
     }
     s.texture = texture;
@@ -71,11 +68,7 @@ export class SpriteBatch {
     const r = Math.round(clamp01(o.red ?? 1) * 255);
     const g = Math.round(clamp01(o.green ?? 1) * 255);
     const b = Math.round(clamp01(o.blue ?? 1) * 255);
-    const tint = (r << 16) | (g << 8) | b;
-    if (this.tints[i] !== tint) {
-      s.tint = tint;
-      this.tints[i] = tint;
-    }
+    s.tint = (r << 16) | (g << 8) | b;
     s.alpha = clamp01(o.alpha ?? 1);
     s.blendMode = o.additive ? "add" : "normal";
     s.visible = true;

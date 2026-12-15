@@ -52,8 +52,11 @@
         "@clove/audio": "workspace:*",
         "@clove/core": "workspace:*",
         "@clove/formats": "workspace:*",
-        "@clove/pixi-kit": "workspace:*",
-        "pixi.js": "8.23.0",
+        "@clove/three-kit": "workspace:*",
+        "three": "0.187.0",
+      },
+      "devDependencies": {
+        "@types/three": "0.187.0",
       },
     },
     "packages/pixi-kit": {

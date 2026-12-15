@@ -2,7 +2,14 @@ import { LoveLogic } from "./love";
 import type { AtlasJson, GameHost, GameInstance, UiImage, UiScreen } from "@clove/core";
 import { StreamPlayer } from "@clove/audio";
 import { dovezSlug, type PlayStep } from "@clove/formats";
-import { TextureRegistry, createScreen, setView, stageChanges } from "@clove/pixi-kit";
+import {
+  type Screen,
+  TextureRegistry,
+  WebGL2Unavailable,
+  createScreen,
+  setView,
+} from "@clove/three-kit";
+import { Container, Painter } from "../render/gfx";
 import { Renderer } from "../render/Renderer";
 import { VbRnd } from "../sim/vb";
 import type { Carry } from "../sim/world";
@@ -19,6 +26,7 @@ import { loadingNotice } from "./loadingScreen";
 import { type MenuResult, htmlMenu } from "./menu/htmlMenu";
 import { MenuAudio } from "./menu/menuAudio";
 import { Mosaic } from "./mosaic";
+import { noGraphicsNotice } from "./noGraphics";
 import { Profile } from "./profile";
 import { EMPTY_SLOT, type SaveFile, parseSave, saveKey, saveLabel, slotLabels } from "./saveGame";
 import { runSaveScreen, savePlaces } from "./saveScreen";
@@ -98,15 +106,38 @@ interface Start {
   readonly step?: number | undefined;
 }
 
-export async function bootGame(host: GameHost, opts: GameOptions): Promise<GameInstance> {
-  const app = await createScreen({
-    canvas: host.canvas,
-    width: SCREEN_WIDTH,
-    height: SCREEN_HEIGHT,
-    scale: () => host.scaleMode?.() ?? "integer",
-    resolution: () => host.resolution?.() ?? "original",
+/** Ohne WebGL2: ein Hinweis in der Spielsprache statt des Spiels, eine Taste führt zurück. */
+function withoutGraphics(host: GameHost, lang: ReturnType<typeof resolveLang>): GameInstance {
+  const closed = new AbortController();
+  void host.ui.show(noGraphicsNotice(lang), closed.signal).then((r) => {
+    if (r.id !== "aborted") host.exit();
   });
-  const textures = new TextureRegistry(host.assets, app.renderer);
+  return {
+    hud: () => null,
+    probe: () => Promise.resolve(null),
+    dispose: () => closed.abort(),
+  };
+}
+
+export async function bootGame(host: GameHost, opts: GameOptions): Promise<GameInstance> {
+  let screen: Screen;
+  try {
+    screen = createScreen({
+      canvas: host.canvas,
+      width: SCREEN_WIDTH,
+      height: SCREEN_HEIGHT,
+      scale: () => host.scaleMode?.() ?? "integer",
+      resolution: () => host.resolution?.() ?? "original",
+    });
+  } catch (e) {
+    if (!(e instanceof WebGL2Unavailable)) throw e;
+    return withoutGraphics(host, resolveLang(opts.lang, host.locale));
+  }
+  /** Was im Canvas steht: die Level-Szene, solange ein Level läuft. */
+  const stage = new Container();
+  const painter = new Painter(screen.renderer);
+  // DoveZ zeichnet flach: keine Normalen für das 2,5D-Licht
+  const textures = new TextureRegistry(host.assets, screen.renderer, () => "none");
   const globals = await Promise.all([
     host.assets.json<AtlasJson>("atlas/spiel"),
     host.assets.json<AtlasJson>("atlas/standart"),
@@ -123,7 +154,7 @@ export async function bootGame(host: GameHost, opts: GameOptions): Promise<GameI
   /** `Me.588070`: `lang=` der URL, sonst die Locale des Hosts (`de`, `ru`, sonst Englisch). */
   const lang = resolveLang(opts.lang, host.locale);
   const persist = opts.screen === undefined;
-  const targets = new ScreenTargets(app.renderer);
+  const targets = new ScreenTargets(painter);
   const mosaic = new Mosaic(host.storage, persist);
   /** Die eine `Rnd`-Folge des Programms (Logos, Spiel-IDs, alle Level). */
   const rnd = new VbRnd();
@@ -139,7 +170,7 @@ export async function bootGame(host: GameHost, opts: GameOptions): Promise<GameI
   let disposed = false;
   /** Schließt beim Beenden einen offenen HTML-Bildschirm. */
   const screens = new AbortController();
-  const show = (screen: UiScreen) => host.ui.show(screen, screens.signal);
+  const show = (page: UiScreen) => host.ui.show(page, screens.signal);
   let music: StreamPlayer | undefined;
   /** Schiffstyp der laufenden Kampagne, für das Schiff in den Zwischensequenzen. */
   let shipType = opts.ship;
@@ -178,10 +209,17 @@ export async function bootGame(host: GameHost, opts: GameOptions): Promise<GameI
     });
 
   /** Szene auf- oder abgebaut (Kinder der Stage): das nächste Bild zeichnen, auch ohne Schritt. */
-  const takeStale = stageChanges(app.stage);
+  let seen = -1;
+  const takeStale = () => {
+    const was = stage.changes !== seen;
+    seen = stage.changes;
+    return was;
+  };
 
   const frame = () => {
     if (disposed) return;
+    // Render-Ziele der Szene folgen der Auflösung des Bildschirms (HD)
+    painter.resolution = screen.resolution;
     const s = scene;
     if (s && s.frame(host.now())) finish?.();
     if (disposed) return;
@@ -191,10 +229,9 @@ export async function bootGame(host: GameHost, opts: GameOptions): Promise<GameI
     const drew = s !== undefined && !s.idle;
     const stale = takeStale();
     if (!drew && !stale && scene === s) return;
-    app.render();
+    screen.render(painter.build(stage, SCREEN_WIDTH, SCREEN_HEIGHT));
   };
-  app.ticker.add(frame);
-  app.ticker.start();
+  screen.renderer.setAnimationLoop(frame);
 
   const steps = await host.assets.json<PlayStep[]>("data/play");
   const passes = () => (persist ? Number(host.storage.get(PASSES_KEY) ?? 0) || 0 : 0);
@@ -204,7 +241,8 @@ export async function bootGame(host: GameHost, opts: GameOptions): Promise<GameI
     const { saved, players, ship } = start;
     const ctx: GameContext = {
       host,
-      app,
+      stage,
+      painter,
       textures,
       globals,
       targets,
@@ -531,15 +569,16 @@ export async function bootGame(host: GameHost, opts: GameOptions): Promise<GameI
     dispose() {
       disposed = true;
       screens.abort();
-      app.ticker.remove(frame);
+      screen.renderer.setAnimationLoop(null);
       if (scene !== current) scene?.destroy();
       scene = undefined;
       current?.destroy();
       music?.dispose();
       menuAudio?.dispose();
       targets.destroy();
-      app.destroy({ removeView: false }, { children: true });
+      painter.dispose();
       textures.destroy();
+      screen.destroy();
     },
   };
 }
