@@ -168,8 +168,8 @@ Reference commit: `d324c23` (its pictures: `frames --save` of the identical DOVE
 | AC-06 | `frames-compare.ts` 2.5D (Graphics High) vs. `-flat` per scene: 11.6 % (dove-11) to 20.7 % (dove-1-hd) — sides of the borders plus the lighting of `dove-25d-lighting` and `dove-inflated-enemies` | built  |        |
 | AC-07 | `frames-compare.ts --only=dove-1-hud --suffix=-flat --bottom=0.14`: 0.000 % | built  |        |
 | AC-08 | `bun test packages/game-dove` (golden replays), 488 pass; nothing under `test/replays/` changed | built  |        |
-| AC-09 | `bun run build && bun run budget`: 484.7 KB gzip, every file under 120 KB | built  |        |
-| AC-10 | `perf:render --only=dove-` now vs. the reference measurement (flat, same machine): draws per drawn frame 2 / 2 / 2 in both | built  |        |
+| AC-09 | `bun run build && bun run budget`: 487.4 KB gzip, every file under 120 KB (largest 118.9 KB) | built  |        |
+| AC-10 | `perf:render --only=dove-` (Graphics High) at `47d05c9` vs. the reference measurement (flat, same machine): draws per drawn frame 2.0 / 2.0 / 2.0 against 2 / 2 / 2 | built  |        |
 | AC-11 | —    | dropped |        |
 
 ## Decisions

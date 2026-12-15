@@ -94,12 +94,12 @@ camera, the picture of the flat view, the simulation and the assets stay as they
 
 | AC    | Test | Status | Commit |
 | ----- | ---- | ------ | ------ |
-| AC-01 |      | open   |        |
-| AC-02 |      | open   |        |
-| AC-03 |      | open   |        |
-| AC-04 |      | open   |        |
-| AC-05 |      | open   |        |
-| AC-06 |      | open   |        |
+| AC-01 | `packages/three-kit/test/normals.test.ts` „oben links am Rand heller als unten rechts am Rand, dort bis 30 % dunkel“, „innen, mehr als 14 Pixel vom Rand, zeigt die Fläche zum Betrachter“ (a body 48 px wide, default normals, `shapeFactor("body")`); the shader is that formula: smoke „licht“ „Körper: zum Licht heller als Relief, abgewandt bis 30 %“ (pixels within 2/255 of `shapeFactor`); `packages/game-dove/test/view25d.test.ts` „… Gegner und Bosse Körper …“ (layers `enemies`, `boss`) | built  |        |
+| AC-02 | `packages/game-dove/test/enemies3d.test.ts` „die Gegner-Atlanten aller Level werden aufgeblasen, alles andere bleibt Relief“ | built  |        |
+| AC-03 | `normals.test.ts` „die Rundung hängt an der Form, nicht an der Helligkeit“ (dark and light disc, relief share 0: identical normals) | built  |        |
+| AC-04 | `frames --only=dove- --write` after the change (`aa8403a`): the scenes `dove-…-flat`, `dove-1-low` and `dove-1-auto` keep their hashes; only the 2.5D High scenes change. The unlit shader reads no normals | built  |        |
+| AC-05 | `bun test packages/game-dove` (golden replays) pass; nothing under `test/replays/` changed | built  |        |
+| AC-06 | `bun run build && bun run budget`: 487.4 KB gzip in total, every file under 120 KB | built  |        |
 
 ## Decisions
 

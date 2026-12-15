@@ -137,7 +137,7 @@ from the original sprites at runtime. `assets/**` is not touched.
 
 ## Evidence
 
-`dove-25d-view` last commit: —
+`dove-25d-view` last commit: `47d05c9`
 
 | AC    | Test | Status | Commit |
 | ----- | ---- | ------ | ------ |
@@ -150,8 +150,8 @@ from the original sprites at runtime. `assets/**` is not touched.
 | AC-07 | `packages/game-dove/test/quality.test.ts` „jede Abfrage liest die Einstellung neu (Wechsel im laufenden Level)“; `index.ts` calls `frameQuality` for every drawn frame | built  |        |
 | AC-08 | `shell.test.ts` „Grafik: Auto wird ohne Grafikkarte niedrig, sonst und ohne Erkennung hoch“; `frames` scene `dove-1-auto` (SwiftShader) vs. `dove-1-flat`: 0.000 % | built  |        |
 | AC-09 | `bun test packages/game-dove` (golden replays): pass; nothing under `test/replays/` changed | built  |        |
-| AC-10 | `bun run build && bun run budget`: green | built  |        |
-| AC-11 | `perf:render --only=dove-` (Graphics High): draws per drawn frame 2 / 2 / 2 | built  |        |
+| AC-10 | `bun run build && bun run budget`: 487.4 KB gzip in total, every file under 120 KB | built  |        |
+| AC-11 | `perf:render --only=dove-` at `47d05c9`: draws per drawn frame on High 2.0 / 2.0 / 2.0 (limit 8), on Low (`--graphics=low`) 2.0 / 2.0 / 2.0, the same as the flat reference | built  |        |
 | AC-12 | `frames` `-flat` scenes now run with Graphics High: 0.000 % against the reference pictures of `dove-threejs-renderer` | built  |        |
 | AC-13 | `lighting.test.ts` „die Kugelnormale …“, „oben links (zum Licht) heller als unten rechts, mit Glanzpunkt“, „Kugel: Normale aus der Lage, dazu der Glanzpunkt“; `view25d.test.ts` „Schüsse beider Seiten und Extras sind Kugeln, Gegner und Bosse Körper, sonst Relief“ (exactly `shots`, `eshots`, `extras`); smoke „licht“ „Kugel: hellster Pixel oben links“ | built  |        |
 
