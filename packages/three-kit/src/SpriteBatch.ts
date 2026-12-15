@@ -536,8 +536,17 @@ export class SpriteBatch {
       }
       p = q * CORNERS;
       tex[p] = tex[p + 1] = tex[p + 2] = tex[p + 3] = slot;
+      // Lage der Ecken im Rechteck und Form, ohne ein Array je Rechteck
       p = q * CORNERS * 3;
-      local.set([0, 0, sphere, 1, 0, sphere, 1, 1, sphere, 0, 1, sphere], p);
+      local[p] = 0;
+      local[p + 1] = 0;
+      local[p + 3] = 1;
+      local[p + 4] = 0;
+      local[p + 6] = 1;
+      local[p + 7] = 1;
+      local[p + 9] = 0;
+      local[p + 10] = 1;
+      local[p + 2] = local[p + 5] = local[p + 8] = local[p + 11] = sphere;
     }
   }
 
