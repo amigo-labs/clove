@@ -14,7 +14,11 @@ import {
   loadSettings,
   reducedMotion,
   sanitizeSettings,
+  saveSettings,
+  type Settings,
 } from "../src/settings";
+import { applyDisplay, displayFields } from "../src/pages/forms";
+import type { PageContext } from "../src/pages/context";
 import { collectSaves, restoreSaves, storageFor } from "../src/storage";
 import { TEXTS } from "../src/texts";
 import { NavEdges, SecretMatcher, gateKeys, moveIndex, stageItemCss } from "../src/ui/model";
@@ -106,6 +110,35 @@ describe("Einstellungen", () => {
     expect(reducedMotion("auto", true)).toBe(true);
     expect(reducedMotion("auto", false)).toBe(false);
     expect(sanitizeSettings({ language: "ru" }).language).toBe("ru");
+  });
+
+  test("Grafik in der Darstellung: Auto, Niedrig, Hoch; gewählt, gespeichert, wieder geladen", () => {
+    const storage = fakeStorage();
+    let settings: Settings = loadSettings(storage);
+    const c: PageContext = {
+      t: () => translator(TEXTS, "de"),
+      locale: () => "de",
+      settings: () => settings,
+      update: (patch) => {
+        settings = { ...settings, ...patch };
+        saveSettings(storage, settings);
+      },
+      games: [],
+    };
+    const field = () => displayFields(c).find((f) => f.id === "graphics");
+    expect(field()).toMatchObject({
+      kind: "choice",
+      value: "auto",
+      options: [{ value: "auto" }, { value: "low" }, { value: "high" }],
+    });
+    for (const quality of ["low", "high", "auto"] as const) {
+      applyDisplay(c, { graphics: quality }, "graphics");
+      expect(field()).toMatchObject({ value: quality });
+      expect(loadSettings(storage).graphics).toBe(quality);
+    }
+    // ein unbekannter Wert ändert nichts
+    applyDisplay(c, { graphics: "ultra" }, "graphics");
+    expect(loadSettings(storage).graphics).toBe("auto");
   });
 
   test("kaputtes JSON im Speicher schadet nicht", () => {

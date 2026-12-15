@@ -12,7 +12,9 @@
  *    vollständig aus dem Service-Worker-Cache,
  * 4. DOVE auf three.js (`docs/specs/dove-threejs-renderer.md`): der Launcher lädt
  *    three.js nicht mit, DOVE gibt beim Verlassen seinen WebGL-Kontext frei und startet
- *    danach wieder, ohne WebGL2 erscheint ein Hinweis statt des Spiels.
+ *    danach wieder, ohne WebGL2 erscheint ein Hinweis statt des Spiels,
+ * 5. 2,5D-Licht (`docs/specs/dove-25d-lighting.md`): der echte beleuchtete Shader zeichnet
+ *    jede Form so hell, wie `shapeFactor` es rechnet (Szene `three-kit/scripts/lightScene.ts`).
  * Aufruf: `bun run smoke` (baut vorher mit Vite).
  */
 import type { Browser, Page, Response } from "playwright-core";
@@ -300,6 +302,86 @@ async function checkDoveWithoutWebgl2(page: Page, label: string): Promise<void> 
 }
 
 /** DoveZ-Hauptmenü ohne Logos als HTML: mindestens „Neu“, „Laden“, „Optionen“, „Exit“. */
+/** Messwerte der Lichtszene (`packages/three-kit/scripts/lightScene.ts`). */
+interface LightPass {
+  readonly maxError: number;
+  readonly mean: Record<string, number>;
+  readonly sphereBrightest: { readonly x: number; readonly y: number };
+}
+
+/** Mittlerer Rotwert des Rechtecks `k` (NaN, wenn es fehlt). */
+function meanOf(p: LightPass, k: string): number {
+  return p.mean[k] ?? Number.NaN;
+}
+
+/**
+ * 2,5D-Licht im Browser: der Shader stimmt mit `shapeFactor` überein (höchstens 2/255),
+ * zum Schlüssellicht geneigte Kanten heller, Kugel mit Glanz oben links, Körper bis 30 %
+ * dunkel, Explosion je näher desto heller, unbeleuchtet unverändert.
+ */
+async function checkLighting(browser: Browser): Promise<void> {
+  const built = await Bun.build({
+    entrypoints: [new URL("../../three-kit/scripts/lightScene.ts", import.meta.url).pathname],
+    target: "browser",
+    format: "iife",
+  });
+  const js = await built.outputs[0]?.text();
+  if (!built.success || !js) {
+    failures.push(`licht: Szene nicht gebaut: ${built.logs.join("; ")}`);
+    return;
+  }
+  const page = await browser.newPage();
+  watch(page, "licht");
+  await page.setContent("<!doctype html><body></body>");
+  await page.addScriptTag({ content: js });
+  const scene = await page.evaluate(
+    () => (window as { lightScene?: { dark: LightPass; lit: LightPass; gray: number } }).lightScene,
+  );
+  await page.close();
+  if (!scene) {
+    failures.push("licht: Szene lieferte kein Ergebnis");
+    return;
+  }
+  const { dark, lit, gray } = scene;
+  const checks: [string, boolean][] = [
+    [
+      `Shader = shapeFactor (${dark.maxError.toFixed(2)}, ${lit.maxError.toFixed(2)})`,
+      dark.maxError <= 2 && lit.maxError <= 2,
+    ],
+    [
+      "Relief: zum Licht heller, vom Licht dunkler",
+      meanOf(dark, "zumLicht") > meanOf(dark, "flachNah") &&
+        meanOf(dark, "flachNah") > meanOf(dark, "vomLicht"),
+    ],
+    ["flache Fläche ohne Punktlicht unverändert", meanOf(dark, "flachNah") === gray],
+    [
+      "Kugel: hellster Pixel oben links",
+      dark.sphereBrightest.x < 0.5 && dark.sphereBrightest.y < 0.5,
+    ],
+    [
+      "Körper: zum Licht heller als Relief, abgewandt bis 30 %",
+      meanOf(dark, "koerperZu") > meanOf(dark, "zumLicht") &&
+        meanOf(dark, "koerperWeg") <= gray * 0.31,
+    ],
+    [
+      "Explosion hellt auf, je näher desto mehr",
+      meanOf(lit, "flachNah") - meanOf(dark, "flachNah") >
+        meanOf(lit, "zumLicht") - meanOf(dark, "zumLicht") &&
+        meanOf(lit, "zumLicht") > meanOf(dark, "zumLicht"),
+    ],
+    [
+      "außerhalb der Reichweite keine Aufhellung",
+      meanOf(lit, "flachFern") === meanOf(dark, "flachFern"),
+    ],
+    [
+      "unbeleuchtet bleibt unverändert",
+      meanOf(dark, "unbeleuchtet") === gray && meanOf(lit, "unbeleuchtet") === gray,
+    ],
+  ];
+  for (const [name, ok] of checks) if (!ok) failures.push(`licht: ${name}`);
+  console.log(`licht: ${checks.filter(([, ok]) => ok).length} / ${checks.length} Prüfungen`);
+}
+
 async function playDoveZMenu(page: Page, label: string): Promise<number> {
   await page.setViewportSize({ width: 800, height: 600 });
   await page.goto(`${ORIGIN}/#/dovez?nointro=1`);
@@ -400,6 +482,7 @@ try {
   watch(noGl, "ohne-webgl2");
   await checkDoveWithoutWebgl2(noGl, "ohne-webgl2");
   await noGl.close();
+  await checkLighting(browser);
 
   // 1a0. Tastenbelegung „WASD + rechte Hand“
   const wasd = await browser.newPage({ viewport: { width: 640, height: 480 } });
