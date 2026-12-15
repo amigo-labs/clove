@@ -34,7 +34,7 @@ export const LIGHT_RANGE = 120;
  */
 export class SpriteLayer {
   /** Beleuchtet: Relief aus den Normalen des Bildes oder als Kugel (Schüsse, Extras). */
-  shape: "relief" | "sphere" | "body" = "relief";
+  shape: "relief" | "sphere" | "body" | "unlit" = "relief";
   count = 0;
   readonly frames: Frame[] = [];
   readonly x: number[] = [];
@@ -133,25 +133,54 @@ export function sphereShine(
   return SPHERE_SHINE * Math.pow(Math.max(0, rz), SPHERE_SHARPNESS);
 }
 
+type Vec3 = { readonly x: number; readonly y: number; readonly z: number };
+
 /**
  * Helligkeitsfaktor eines Pixels im beleuchteten Shader, als Funktion für Tests: dieselbe
  * Formel wie `litFragment` — Schlüssellicht gegenüber einer flachen Fläche, dazu die
  * Punktlichter (x, y in Spielfeldpixeln, z Stärke) linear bis `LIGHT_RANGE`, auf 0,5…2.
  */
 export function lightFactor(
-  normal: { readonly x: number; readonly y: number; readonly z: number },
-  key: { readonly x: number; readonly y: number; readonly z: number },
-  lights: readonly { readonly x: number; readonly y: number; readonly z: number }[],
+  normal: Vec3,
+  key: Vec3,
+  lights: readonly Vec3[],
   at: { readonly x: number; readonly y: number },
 ): number {
-  const len = Math.hypot(normal.x, normal.y, normal.z);
-  const dot = (normal.x * key.x + normal.y * key.y + normal.z * key.z) / len;
-  let f = 1 + KEY_STRENGTH * (dot - key.z);
+  return shapeFactor("relief", normal, key, lights, at);
+}
+
+/**
+ * Wie `lightFactor`, für jede Form einer Ebene: die Kugel nimmt ihre Normale aus der Lage
+ * `local` im Rechteck (0…1) und bekommt einen Glanzpunkt, der Körper kräftigeres Licht,
+ * einen Glanz und reicht bis 0,3 hinab; unbeleuchtet bleibt 1. Dieselbe Formel wie
+ * `litFragment` (der Smoke-Test vergleicht beide im Browser).
+ */
+export function shapeFactor(
+  shape: SpriteLayer["shape"],
+  normal: Vec3,
+  key: Vec3,
+  lights: readonly Vec3[],
+  at: { readonly x: number; readonly y: number },
+  local: { readonly x: number; readonly y: number } = { x: 0.5, y: 0.5 },
+): number {
+  if (shape === "unlit") return 1;
+  const raw = shape === "sphere" ? sphereNormal(local.x, local.y) : normal;
+  const len = Math.hypot(raw.x, raw.y, raw.z) || 1;
+  const n = { x: raw.x / len, y: raw.y / len, z: raw.z / len };
+  const dot = n.x * key.x + n.y * key.y + n.z * key.z;
+  let strength = KEY_STRENGTH;
+  let shine = 0;
+  if (shape === "sphere") shine = sphereShine(n, key);
+  if (shape === "body") {
+    strength *= BODY_KEY;
+    shine = BODY_SHINE * Math.pow(Math.max(0, 2 * dot * n.z - key.z), BODY_SHARPNESS);
+  }
+  let f = 1 + strength * (dot - key.z) + shine;
   for (const l of lights) {
     const d = Math.hypot(at.x - l.x, at.y - l.y);
     f += l.z * Math.max(0, 1 - d / LIGHT_RANGE);
   }
-  return Math.min(2, Math.max(0.5, f));
+  return Math.min(2, Math.max(shape === "body" ? 0.3 : 0.5, f));
 }
 
 /**
@@ -205,8 +234,8 @@ void main() {
     float d = distance(vPos, uLights[i].xy);
     f += uLights[i].z * max(0.0, 1.0 - d / ${LIGHT_RANGE.toFixed(1)});
   }
-  // Körper dürfen tiefer in den Schatten fallen
-  f = clamp(f, vSphere == 2 ? 0.3 : 0.5, 2.0);
+  // Körper dürfen tiefer in den Schatten fallen; unbeleuchtete Ebenen bleiben, wie sie sind
+  f = vSphere == 3 ? 1.0 : clamp(f, vSphere == 2 ? 0.3 : 0.5, 2.0);
   // vormultipliziert: Farbe nie über der Deckkraft
   fragColor = vec4(min(c.rgb * f, vec3(c.a)), c.a) * vColor;
 }
@@ -234,6 +263,14 @@ void main() {
 }
 `;
 }
+
+/** Form je Ebene als Zahl für den Shader (0 Relief, 1 Kugel, 2 Körper, 3 unbeleuchtet). */
+const SHAPES: Readonly<Record<SpriteLayer["shape"], number>> = {
+  relief: 0,
+  sphere: 1,
+  body: 2,
+  unlit: 3,
+};
 
 /** Ecken je Rechteck und Indizes je Rechteck. */
 const CORNERS = 4;
@@ -448,7 +485,7 @@ export class SpriteBatch {
   ): void {
     if (this.quads + layer.count > this.capacity) this.grow(this.quads + layer.count);
     const { position, uv, color, tex, local } = this;
-    const sphere = layer.shape === "sphere" ? 1 : layer.shape === "body" ? 2 : 0;
+    const sphere = SHAPES[layer.shape];
     for (let i = 0; i < layer.count; i++) {
       const f = layer.frames[i]!;
       let slot = this.batchTextures.indexOf(f.texture);

@@ -54,7 +54,7 @@ const FIELD_LAYERS = [
   "explosions",
 ] as const;
 
-type LayerName = (typeof FIELD_LAYERS)[number] | "hud" | "texts";
+export type LayerName = (typeof FIELD_LAYERS)[number] | "hud" | "texts";
 
 /** 2,5D: Tiefe der hinteren Ebenen (Spielfeldpixel hinter der Spielfeldebene). */
 const DEPTH: Partial<Record<LayerName, number>> = {
@@ -153,6 +153,9 @@ export class Renderer {
     for (const name of SPHERES) this.layer(name).shape = "sphere";
     // aufgeblasene Gegner und Bosse: als Körper mit kräftigerem Licht und Glanz
     for (const name of BODIES) this.layer(name).shape = "body";
+    // Licht gilt den Spielfeld-Sprites: hintere Ebenen und Texte bleiben unbeleuchtet
+    for (const name of BACK_LAYERS) this.layer(name).shape = "unlit";
+    this.texts.shape = "unlit";
   }
 
   /** Alle Bild-IDs, die dieser Renderer braucht. */
@@ -173,6 +176,16 @@ export class Renderer {
 
   private tex(id: string, x: number, y: number, w: number, h: number): Frame | undefined {
     return this.frames.get(id, x, y, w, h);
+  }
+
+  /** Die Ebene `name` (nur lesend, z. B. für Tests, welche Ebene was bekommt). */
+  layerFor(name: LayerName): SpriteLayer {
+    return this.layer(name);
+  }
+
+  /** Ebene der Funken. */
+  get sparkLayer(): SpriteLayer {
+    return this.sparks;
   }
 
   /** Zeichenebene; der Konstruktor legt sie für jeden Namen an. */

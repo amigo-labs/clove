@@ -5,12 +5,14 @@ import { DoveInput } from "../src/input";
 import { SHIP_HIT } from "../src/sim/constants";
 import { targetOf } from "../src/sim/input";
 import type { FrameCache } from "../src/render/FrameCache";
-import { Renderer } from "../src/render/Renderer";
+import { type LayerName, Renderer } from "../src/render/Renderer";
 import { tinyLevel } from "./helpers";
 
 /** Ein Aufruf von `SpriteBatch.add`: Ebene, Tiefe und Helligkeit. */
 interface Added {
   readonly layer: SpriteLayer;
+  readonly dx: number;
+  readonly dy: number;
   readonly z: number;
   readonly scale: number;
   readonly shade: number;
@@ -24,8 +26,8 @@ function recorder(): { batch: SpriteBatch; added: Added[]; lights: number[][] } 
   const batch = {
     add(
       layer: SpriteLayer,
-      _dx = 0,
-      _dy = 0,
+      dx = 0,
+      dy = 0,
       z = 0,
       scale = 1,
       _cx = 0,
@@ -33,7 +35,7 @@ function recorder(): { batch: SpriteBatch; added: Added[]; lights: number[][] } 
       shade = 1,
       opacity = 1,
     ) {
-      added.push({ layer, z, scale, shade, opacity });
+      added.push({ layer, dx, dy, z, scale, shade, opacity });
     },
     lights: lights.map((l) => ({
       set(x: number, y: number, z: number) {
@@ -44,6 +46,27 @@ function recorder(): { batch: SpriteBatch; added: Added[]; lights: number[][] } 
     })),
   } as unknown as SpriteBatch;
   return { batch, added, lights };
+}
+
+/** Spielfeld-Ebenen ohne Seiten (AC-03 von dove-25d-view); Funken und Texte kommen dazu. */
+const FLAT_NAMES = [
+  "ship",
+  "extras",
+  "meteors",
+  "enemies",
+  "boss",
+  "bands",
+  "shots",
+  "laser",
+  "eshots",
+  "orbiters",
+  "beam",
+  "explosions",
+] as const satisfies readonly LayerName[];
+
+/** Sortiert Ebenen nach ihrer Stelle in `order`. */
+function byIndex(order: readonly SpriteLayer[]) {
+  return (p: SpriteLayer, q: SpriteLayer) => order.indexOf(p) - order.indexOf(q);
 }
 
 /** Der Renderer zeichnet in diesen Tests keine Bildausschnitte. */
@@ -58,7 +81,7 @@ function draw(flat: boolean, quality: "low" | "high" = "high", world = tinyLevel
   const field = recorder();
   const hud = recorder();
   r.draw({ field: field.batch, hud: hud.batch, flat, quality });
-  return { field: field.added, hud: hud.added, lights: field.lights };
+  return { r, field: field.added, hud: hud.added, lights: field.lights };
 }
 
 describe("DOVE 2,5D: Tiefe durch extrudierte Sprites", () => {
@@ -92,32 +115,54 @@ describe("DOVE 2,5D: Tiefe durch extrudierte Sprites", () => {
   });
 
   test("Seiten haben nur die Begrenzungen: Landschaftsobjekte und Wände", () => {
-    const { field } = draw(false);
-    const sided = new Set(
-      field.filter((a) => a.z < 0 && a.scale === 1 && a.shade > 0).map((a) => a.layer),
+    const { r, field } = draw(false);
+    const sides = field.filter((a) => a.z < 0 && a.scale === 1 && a.shade > 0);
+    expect(new Set(sides.map((a) => a.layer))).toEqual(
+      new Set([r.layerFor("objects"), r.layerFor("tiles")]),
     );
-    // genau zwei Ebenen (Objekte, Kacheln), jede mit allen 8 Schichten
-    expect(sided.size).toBe(2);
-    for (const layer of sided) {
-      expect(field.filter((a) => a.layer === layer && a.z < 0 && a.shade > 0).length).toBe(8);
+    // jede der beiden Ebenen mit allen 8 Schichten, 4 bis 32 Pixel tief
+    for (const name of ["objects", "tiles"] as const) {
+      const depths = sides.filter((a) => a.layer === r.layerFor(name)).map((a) => a.z);
+      expect(depths).toEqual([-32, -28, -24, -20, -16, -12, -8, -4]);
     }
   });
 
-  test("Schüsse beider Seiten und Extras sind Kugeln, sonst Relief", () => {
-    const { field } = draw(false);
-    const fronts = new Set(field.filter((a) => a.z === 0).map((a) => a.layer));
-    const spheres = [...fronts].filter((l) => l.shape === "sphere");
-    expect(spheres.length).toBe(3);
+  test("alle übrigen Spielfeld-Sprites, Funken und Texte liegen flach auf der Spielfeldebene", () => {
+    const { r, field } = draw(false);
+    const flatLayers = [...FLAT_NAMES.map((n) => r.layerFor(n)), r.sparkLayer, r.layerFor("texts")];
+    for (const layer of flatLayers) {
+      // nur die Vorderseite (dazu höchstens der schwarze Schatten von dove-25d-lighting)
+      const colored = field.filter((a) => a.layer === layer && a.shade > 0);
+      expect(colored.length).toBe(1);
+      expect(colored[0]).toMatchObject({ z: 0, scale: 1, shade: 1 });
+    }
+  });
+
+  test("Schüsse beider Seiten und Extras sind Kugeln, Gegner und Bosse Körper, sonst Relief", () => {
+    const { r } = draw(false);
+    const shapeOf = (n: LayerName) => r.layerFor(n).shape;
+    for (const n of ["shots", "eshots", "extras"] as const) expect(shapeOf(n)).toBe("sphere");
+    for (const n of ["enemies", "boss"] as const) expect(shapeOf(n)).toBe("body");
+    // Licht gilt den Spielfeld-Sprites: hintere Ebenen und Feldtexte unbeleuchtet
+    for (const n of ["background", "starsBack", "starsFront", "deco", "texts"] as const) {
+      expect(shapeOf(n)).toBe("unlit");
+    }
+    const relief = ["ship", "objects", "tiles", "meteors", "bands", "laser"] as const;
+    for (const n of [...relief, "orbiters", "beam", "explosions"] as const) {
+      expect(shapeOf(n)).toBe("relief");
+    }
   });
 });
 
 describe("DOVE 2,5D: Licht, Schatten und Grafikqualität", () => {
-  test("Hoch: Schatten als schwarze, halbdurchsichtige Silhouetten hinter den Seiten", () => {
-    const { field } = draw(false);
+  test("Hoch: jedes feste Spielfeld-Sprite wirft genau einen Schatten, 6/8 versetzt, hinter den Seiten", () => {
+    const { r, field } = draw(false);
     const shadows = field.filter((a) => a.shade === 0);
-    expect(shadows.length).toBeGreaterThan(0);
+    const solid = [...FLAT_NAMES, "objects", "tiles"].map((n) => r.layerFor(n as LayerName));
+    // genau die festen Ebenen, jede einmal; Funken, Texte und hintere Ebenen ohne Schatten
+    expect(shadows.map((a) => a.layer).toSorted(byIndex(solid))).toEqual(solid);
     for (const a of shadows) {
-      expect(a.z).toBe(-40);
+      expect(a).toMatchObject({ dx: 6, dy: 8, z: -40 });
       expect(a.opacity).toBeCloseTo(0.45);
     }
     // nach den hinteren Ebenen, vor der tiefsten Seite

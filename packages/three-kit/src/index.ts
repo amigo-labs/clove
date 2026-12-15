@@ -16,6 +16,7 @@ export {
   SpriteBatch,
   SpriteLayer,
   lightFactor,
+  shapeFactor,
   sphereNormal,
   sphereShine,
 } from "./SpriteBatch";

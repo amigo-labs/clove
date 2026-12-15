@@ -6,6 +6,7 @@ import {
   SpriteBatch,
   SpriteLayer,
   lightFactor,
+  shapeFactor,
   sphereNormal,
   sphereShine,
 } from "../src/SpriteBatch";
@@ -75,5 +76,31 @@ describe("2,5D-Licht: Kugeln", () => {
     const toLight = sphereShine(sphereNormal(0.35, 0.3), key);
     const away = sphereShine(sphereNormal(0.7, 0.7), key);
     expect(toLight).toBeGreaterThan(away);
+  });
+});
+
+describe("2,5D-Licht: Formen wie im Shader", () => {
+  const towards = { x: -0.5, y: 0.5, z: 0.7 };
+  const away = { x: 0.5, y: -0.5, z: 0.7 };
+
+  test("Relief ist lightFactor, unbeleuchtet bleibt 1 auch unter einer Explosion", () => {
+    const boom = [new Vector3(at.x, at.y, 0.5)];
+    expect(shapeFactor("relief", towards, key, boom, at)).toBe(lightFactor(towards, key, boom, at));
+    expect(shapeFactor("unlit", away, key, boom, at)).toBe(1);
+  });
+
+  test("Kugel: Normale aus der Lage, dazu der Glanzpunkt", () => {
+    const local = { x: 0.3, y: 0.3 };
+    const n = sphereNormal(local.x, local.y);
+    const f = shapeFactor("sphere", { x: 0, y: 0, z: 1 }, key, none, at, local);
+    expect(f).toBeCloseTo(Math.min(2, lightFactor(n, key, none, at) + sphereShine(n, key)));
+  });
+
+  test("Körper: zum Licht heller als Relief, abgewandt bis 30 % dunkel", () => {
+    expect(shapeFactor("body", towards, key, none, at)).toBeGreaterThan(
+      shapeFactor("relief", towards, key, none, at),
+    );
+    expect(shapeFactor("body", away, key, none, at)).toBeCloseTo(0.3);
+    expect(shapeFactor("relief", away, key, none, at)).toBeGreaterThanOrEqual(0.5);
   });
 });
