@@ -60,6 +60,11 @@ export interface Screen {
    * Render-Ziel, wo die Auflösung es verlangt).
    */
   render(...passes: readonly (readonly [Object3D, Camera])[]): void;
+  /**
+   * Zeichenpixel je logischem Pixel der Szenen: in HD der Faktor des Canvas, sonst 1
+   * (dann vergrößert der Bildschirm das fertige Bild). Render-Ziele eines Spiels folgen ihr.
+   */
+  readonly resolution: number;
   /** Gibt Render-Ziel, Shader und den WebGL-Kontext frei; der Canvas bleibt. */
   destroy(): void;
 }
@@ -260,6 +265,9 @@ export function createScreen(options: ScreenOptions): Screen {
   return {
     renderer,
     render,
+    get resolution() {
+      return kind === "hd" ? factor : 1;
+    },
     destroy() {
       observer.disconnect();
       globalThis.removeEventListener?.(DISPLAY_EVENT, fit);

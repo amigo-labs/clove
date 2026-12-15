@@ -152,12 +152,12 @@ function release(t: Texture): void {
   (t.image as ImageBitmap | null)?.close?.();
 }
 
-/** Wie die Normalen eines Bildes entstehen: Relief (Helligkeit) oder aufgeblasen (Form). */
-export type NormalStyle = "relief" | "inflated";
+/** Wie die Normalen eines Bildes entstehen: Relief (Helligkeit), aufgeblasen (Form) oder keine (unbeleuchtet). */
+export type NormalStyle = "relief" | "inflated" | "none";
 
 /** Normalen eines geladenen Bildes; ohne 2D-Canvas (Tests, alte Browser) keine. */
 function normalsOf(bitmap: ImageBitmap, style: NormalStyle): Texture | undefined {
-  if (typeof OffscreenCanvas === "undefined") return undefined;
+  if (style === "none" || typeof OffscreenCanvas === "undefined") return undefined;
   const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
   const g = canvas.getContext("2d");
   if (!g) return undefined;
