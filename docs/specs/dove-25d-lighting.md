@@ -12,8 +12,8 @@ milestone: M9
 ## Context
 
 `dove-25d-view` keeps DOVE's perspective exactly as it is and gives the world depth:
-extruded playfield sprites whose sides show away from the picture centre, and background
-layers lying deeper. The owner's 2.5D decision (design spec, „Renderer three.js *(M9)*")
+extruded borders (landscape objects and walls) whose sides show on the side towards the
+playfield centre, and background layers lying deeper. The owner's 2.5D decision (design spec, „Renderer three.js *(M9)*")
 also asks for light and shadow, and for a quality setting „Graphics: Auto | Low | High" so
 that weak devices stay playable: Auto picks Low when the shell detects software rendering;
 Low draws the plain picture without lighting, shadows and extruded sides.
@@ -65,8 +65,10 @@ from the original sprites at runtime. `assets/**` is not touched.
       facing the light and one on an edge facing away, the facing one is drawn brighter.
 - [ ] AC-02 (event): When, with graphics quality High, an explosion starts, then as long as
       it lasts and is among the 8 newest explosions, every pixel of a playfield sprite
-      within 120 playfield pixels of the explosion's centre that is not already white is
-      drawn brighter than without the explosion, the nearer the brighter.
+      within 120 playfield pixels of the explosion's centre is drawn at least as bright as
+      without the explosion, and brighter, the nearer the brighter, unless its brightness is
+      at a limit of the lighting (as dark as it can be drawn, twice its colour, or full in
+      every channel); pixels farther away do not change.
 - [ ] AC-03 (state): While the graphics quality is High, every playfield sprite casts a
       shadow on the background as defined; the shadow does not cover any playfield sprite
       or its extruded sides.
@@ -79,8 +81,10 @@ from the original sprites at runtime. `assets/**` is not touched.
       lighting, shadows and extruded sides; the picture then equals the flat view's within
       the tolerance of `dove-25d-view` AC-05 (0.5 % of the pixels by more than 8/255).
 - [ ] AC-06 (event): When the player opens Settings, then the section Display offers
-      „Graphics" with Auto, Low and High in German and English, Auto preselected; a chosen
-      value survives a reload, and a stored value the shell does not know reads as Auto.
+      „Graphics" with Auto, Low and High in German and English (German „Auto", „Niedrig",
+      „Hoch"; English in the lower case of the shell's other choices, „auto", „low",
+      „high"), Auto preselected; a chosen value survives a reload, and a stored value the
+      shell does not know reads as Auto.
 - [ ] AC-07 (event): When the player changes „Graphics" during a level, then the next frame
       follows the new value, without a restart and without a change to the simulation.
 - [ ] AC-08 (state): While the shell detects software rendering and „Graphics" is Auto,
@@ -137,19 +141,19 @@ from the original sprites at runtime. `assets/**` is not touched.
 
 | AC    | Test | Status | Commit |
 | ----- | ---- | ------ | ------ |
-| AC-01 | `packages/three-kit/test/lighting.test.ts` „eine zum Schlüssellicht (oben links) geneigte Kante wird heller, die abgewandte dunkler“, „eine flache Fläche bleibt … unverändert“; normals: `normals.test.ts` | built  |        |
-| AC-02 | `lighting.test.ts` „eine Explosion hellt im Umkreis auf, je näher desto mehr, außerhalb nicht“, „Licht verdoppelt höchstens“; `packages/game-dove/test/view25d.test.ts` „Punktlichter: die neuesten Explosionen zuerst, abklingend, der Rest aus“ | built  |        |
-| AC-03 | `view25d.test.ts` „Hoch: Schatten als schwarze, halbdurchsichtige Silhouetten hinter den Seiten“ (z −40, drawn before the sides and faces) | built  |        |
+| AC-01 | `packages/three-kit/test/lighting.test.ts` „eine zum Schlüssellicht (oben links) geneigte Kante wird heller, die abgewandte dunkler“, „eine flache Fläche bleibt … unverändert“; normals: `normals.test.ts`; in the browser: `bun run smoke` „licht“ (`packages/three-kit/scripts/lightScene.ts`: the real lit shader against `shapeFactor`, at most 2/255 apart, measured 0.5/255), „Relief: zum Licht heller, vom Licht dunkler“ | built  |        |
+| AC-02 | `lighting.test.ts` „eine Explosion hellt im Umkreis auf, je näher desto mehr, außerhalb nicht“, „Licht verdoppelt höchstens“; `packages/game-dove/test/view25d.test.ts` „Punktlichter: die neuesten Explosionen zuerst, abklingend, der Rest aus“; smoke „licht“ „Explosion hellt auf, je näher desto mehr“, „außerhalb der Reichweite keine Aufhellung“ | built  |        |
+| AC-03 | `view25d.test.ts` „Hoch: jedes feste Spielfeld-Sprite wirft genau einen Schatten, 6/8 versetzt, hinter den Seiten“ (each solid layer by name exactly once, dx 6, dy 8, z −40, opacity 0.45; drawn after the background layers and before the deepest side, so no sprite or side is covered) | built  |        |
 | AC-04 | —    | dropped |        |
 | AC-05 | `view25d.test.ts` „Niedrig: ohne Schatten und Seiten, wie flach“; `frames` scene `dove-1-low` vs. `dove-1-flat`: 0.000 % | built  |        |
-| AC-06 | `packages/shell/test/shell.test.ts` „Grafik: Vorgabe Auto, unbekannte Werte lesen sich als Auto“, „Grafik: Beschriftungen in allen Sprachen der Shell“; field in `pages/forms.ts`, stored with the settings | built  |        |
+| AC-06 | `packages/shell/test/shell.test.ts` „Grafik: Vorgabe Auto, unbekannte Werte lesen sich als Auto“, „Grafik: Beschriftungen in allen Sprachen der Shell“; „Grafik in der Darstellung: Auto, Niedrig, Hoch; gewählt, gespeichert, wieder geladen“ (`displayFields`/`applyDisplay` with `saveSettings`/`loadSettings` over a fake storage) | built  |        |
 | AC-07 | `packages/game-dove/test/quality.test.ts` „jede Abfrage liest die Einstellung neu (Wechsel im laufenden Level)“; `index.ts` calls `frameQuality` for every drawn frame | built  |        |
 | AC-08 | `shell.test.ts` „Grafik: Auto wird ohne Grafikkarte niedrig, sonst und ohne Erkennung hoch“; `frames` scene `dove-1-auto` (SwiftShader) vs. `dove-1-flat`: 0.000 % | built  |        |
 | AC-09 | `bun test packages/game-dove` (golden replays): pass; nothing under `test/replays/` changed | built  |        |
 | AC-10 | `bun run build && bun run budget`: green | built  |        |
 | AC-11 | `perf:render --only=dove-` (Graphics High): draws per drawn frame 2 / 2 / 2 | built  |        |
 | AC-12 | `frames` `-flat` scenes now run with Graphics High: 0.000 % against the reference pictures of `dove-threejs-renderer` | built  |        |
-| AC-13 | `lighting.test.ts` „die Kugelnormale …“, „oben links (zum Licht) heller als unten rechts, mit Glanzpunkt“; `view25d.test.ts` „Schüsse beider Seiten und Extras sind Kugeln, sonst Relief“ | built  |        |
+| AC-13 | `lighting.test.ts` „die Kugelnormale …“, „oben links (zum Licht) heller als unten rechts, mit Glanzpunkt“, „Kugel: Normale aus der Lage, dazu der Glanzpunkt“; `view25d.test.ts` „Schüsse beider Seiten und Extras sind Kugeln, Gegner und Bosse Körper, sonst Relief“ (exactly `shots`, `eshots`, `extras`); smoke „licht“ „Kugel: hellster Pixel oben links“ | built  |        |
 
 ## Decisions
 

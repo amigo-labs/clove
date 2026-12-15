@@ -490,7 +490,7 @@ games are shown as a **2.5D world**. Revised the same day after the first protot
 stays identical** — a straight, fixed camera shows the playfield exactly where the flat
 view shows it — and **the world gets depth**: the borders of the playfield (landscape
 objects and walls) are extruded backwards from the original bitmaps, so their sides show
-away from the playfield centre; shots and collectibles are lit as spheres; background
+on the side towards the playfield centre; shots and collectibles are lit as spheres; background
 layers lie deeper; light and shadow come on top (owner, 2026-12-15: „only the borders should
 have depth, shots should be spheres, the collectibles spheres too"). There are no 3D models; all
 depth is built from the original sprites at runtime, `assets/**` is unchanged.

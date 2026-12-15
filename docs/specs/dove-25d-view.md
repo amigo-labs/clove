@@ -21,8 +21,9 @@ owner rejected it on 2026-12-14: it „looks like looking at a wall at an angle"
 perspective should be identical, but the world should get depth". This revision follows
 that: the camera stays exactly where the flat view puts it, and depth comes from the world
 itself — the borders of the playfield (landscape objects and walls) are extruded
-backwards, so that away from the centre of the playfield their sides show, and the background layers lie deeper (where the
-shadows of `dove-25d-lighting` will fall), yet appear unchanged. Light, shadow and
+backwards, so that their sides show on the side towards the playfield centre, and the
+background layers lie deeper (where the shadows of `dove-25d-lighting` fall), yet appear
+unchanged. Light, shadow and
 the „Graphics" quality setting follow in `dove-25d-lighting`, on top of this.
 
 The simulation stays two-dimensional. Collision, bounds and the pointer target are computed
@@ -53,8 +54,8 @@ extruded sides.
   sprite's colour); seen through the camera of the flat view's framing (vertical field of
   view 30°), they show beside the face on the side towards the playfield centre
   (320, 205), the vanishing point.
-- **Graphics quality** — the setting `dove-25d-lighting` adds; until it exists, DOVE draws
-  as on High. On Low there are no extruded sides.
+- **Graphics quality** — the setting „Graphics" of `dove-25d-lighting` (Auto, Low, High).
+  On Low there are no extruded sides.
 - **Reference commit** — the last commit of `dove-threejs-renderer`, named by its hash in
   `## Evidence`; its `frames --save` pictures are the flat reference.
 
@@ -62,7 +63,7 @@ extruded sides.
 
 ### In scope
 
-- The 2.5D view of DOVE's levels: playfield sprites with extruded sides, background layers
+- The 2.5D view of DOVE's levels: border sprites with extruded sides, background layers
   at depth, sparks and field texts flat on the playfield plane, original HUD flat below.
 - The flat view as a debug URL option `view=flat`.
 - `frames` in both views; pins re-shot in the view they were taken in.
@@ -108,9 +109,9 @@ extruded sides.
 - [ ] AC-09 (always): The built site passes `bun run budget` with the limits in force when
       this spec is built (120 KB gzip per file, 500 KB gzip in total).
 - [ ] AC-10 (always, local: pinned Chromium): The extruded sides cost at most one draw call:
-      in every DOVE scene of `bun run perf:render` at the default resolution, measured when
-      this spec is built (before light and shadow exist), the draw calls per drawn frame are
-      at most one more than with `view=flat`.
+      in every DOVE scene of `bun run perf:render` at the default resolution with graphics
+      quality High, the draw calls per drawn frame are at most one more than with
+      `view=flat`.
 - ~~AC-11 (always): budget~~ dropped: the revision reordered the criteria; the budget is
   AC-09 now.
 
@@ -124,7 +125,7 @@ extruded sides.
   480-row picture. Background layers at depth z are scaled by (d − z) / d about the
   playfield centre, d being that distance, so that they appear unchanged.
 - The sprite batch takes a depth, a scale and a brightness per layer; the extruded sides are
-  the playfield layers added again behind the plane.
+  the two border layers added again behind the plane, 8 times.
 - `frames` gets the 2.5D pictures under the existing scene names and the flat ones as
   additional scenes `dove-…-flat` (`view=flat`), so both are guarded.
 - The bitmap-font rule holds: field texts and the original HUD use the bitmap font as before.
@@ -160,11 +161,11 @@ Reference commit: `d324c23` (its pictures: `frames --save` of the identical DOVE
 | AC    | Test | Status | Commit |
 | ----- | ---- | ------ | ------ |
 | AC-01 | `packages/three-kit/test/depth.test.ts` „jeder Punkt der Spielfeldebene liegt auf demselben Bildpunkt wie flach“, „hintere Ebenen erscheinen … unverändert“ (red before: the old camera API) | built  |        |
-| AC-02 | `packages/three-kit/test/depth.test.ts` „dahinter liegende Punkte rücken zur Bildmitte“; `packages/game-dove/test/view25d.test.ts` „Seiten haben nur die Begrenzungen: Landschaftsobjekte und Wände“ (8 layers each), „8 Schichten je Sprite-Ebene, hinten zuerst und dunkler …“ | built  |        |
-| AC-03 | `view25d.test.ts` „Seiten haben nur die Begrenzungen …“ (exactly the two border layers get sides; ship, enemies, shots, extras, sparks, texts stay flat) | built  |        |
+| AC-02 | `packages/three-kit/test/depth.test.ts` „dahinter liegende Punkte rücken zur Bildmitte“; `packages/game-dove/test/view25d.test.ts` „Seiten haben nur die Begrenzungen: Landschaftsobjekte und Wände“ (the layers `objects` and `tiles` by name, each at z −32…−4), „8 Schichten je Sprite-Ebene, hinten zuerst und dunkler …“ (sides after the background layers, faces last) | built  |        |
+| AC-03 | `view25d.test.ts` „Seiten haben nur die Begrenzungen …“ (no other layer has sides), „alle übrigen Spielfeld-Sprites, Funken und Texte liegen flach auf der Spielfeldebene“ (each named layer, the sparks and the texts drawn once in colour, at z 0, scale 1) | built  |        |
 | AC-04 | `view25d.test.ts` „das Ziel ist der Spielfeldpunkt unter dem Zeiger, wie in der flachen Ansicht“ (through `DoveInput`, back through `PlayfieldView.toPicture`, < 0.01 px) | built  |        |
 | AC-05 | `frames --only=dove- --save` now vs. the reference pictures, `frames-compare.ts --suffix=-flat`: all 9 scenes 0.000 % | built  |        |
-| AC-06 | `frames-compare.ts` 2.5D (Graphics High) vs. `-flat` per scene: 14.1 % (dove-11) to 20.4 % (dove-1-hd) — sides of the borders plus the lighting of `dove-25d-lighting` | built  |        |
+| AC-06 | `frames-compare.ts` 2.5D (Graphics High) vs. `-flat` per scene: 11.6 % (dove-11) to 20.7 % (dove-1-hd) — sides of the borders plus the lighting of `dove-25d-lighting` and `dove-inflated-enemies` | built  |        |
 | AC-07 | `frames-compare.ts --only=dove-1-hud --suffix=-flat --bottom=0.14`: 0.000 % | built  |        |
 | AC-08 | `bun test packages/game-dove` (golden replays), 488 pass; nothing under `test/replays/` changed | built  |        |
 | AC-09 | `bun run build && bun run budget`: 484.7 KB gzip, every file under 120 KB | built  |        |
