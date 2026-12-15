@@ -21,7 +21,8 @@ owner rejected it on 2026-12-14: it „looks like looking at a wall at an angle"
 perspective should be identical, but the world should get depth". This revision follows
 that: the camera stays exactly where the flat view puts it, and depth comes from the world
 itself — the sprites of the playfield are extruded backwards, so that away from the centre
-of the picture their sides show, and the background layers lie deeper. Light, shadow and
+of the playfield their sides show, and the background layers lie deeper (where the
+shadows of `dove-25d-lighting` will fall), yet appear unchanged. Light, shadow and
 the „Graphics" quality setting follow in `dove-25d-lighting`, on top of this.
 
 The simulation stays two-dimensional. Collision, bounds and the pointer target are computed
@@ -47,7 +48,10 @@ extruded sides.
 - **Extruded sides** — copies of a playfield sprite's silhouette behind its face, 8 of
   them, 4 playfield pixels apart (32 deep), darker the deeper (85 % down to 40 % of the
   sprite's colour); seen through the camera of the flat view's framing (vertical field of
-  view 30°), they show beside the face on the side towards the picture centre.
+  view 30°), they show beside the face on the side towards the playfield centre
+  (320, 205), the vanishing point.
+- **Graphics quality** — the setting `dove-25d-lighting` adds; until it exists, DOVE draws
+  as on High. On Low there are no extruded sides.
 - **Reference commit** — the last commit of `dove-threejs-renderer`, named by its hash in
   `## Evidence`; its `frames --save` pictures are the flat reference.
 
@@ -58,7 +62,7 @@ extruded sides.
 - The 2.5D view of DOVE's levels: playfield sprites with extruded sides, background layers
   at depth, sparks and field texts flat on the playfield plane, original HUD flat below.
 - The flat view as a debug URL option `view=flat`.
-- `frames` and pins in both views.
+- `frames` in both views; pins re-shot in the view they were taken in.
 
 ### Out of scope
 
@@ -77,10 +81,11 @@ extruded sides.
       the logical picture as in the flat view (within 0.01 pixel), and so is every point of
       the background layers; so the fronts of the playfield sprites, the stars and the
       background picture stand exactly where the flat view draws them.
-- [ ] AC-02 (always): Every playfield sprite has extruded sides as defined: a point 32
-      playfield pixels behind a sprite at the left or right edge of the playfield is drawn
-      at least 5 pixels nearer the picture centre than the sprite's face, and the sides are
-      drawn behind all faces of the playfield plane.
+- [ ] AC-02 (state): While the graphics quality is not Low, every playfield sprite has
+      extruded sides as defined: a point 32 playfield pixels behind a sprite at the left or
+      right edge of the playfield is drawn at least 5 pixels nearer the playfield centre
+      than the sprite's face, and the sides are drawn behind all faces of the playfield
+      plane and in front of all background layers.
 - [ ] AC-03 (always): Sparks and the texts in the field have no extruded sides.
 - [ ] AC-04 (event): When the player points at a position of the logical picture, then the
       pointer target the game receives is the same as in the flat view.
@@ -88,23 +93,26 @@ extruded sides.
       draws the flat view: the `frames --save` pictures of the DOVE scenes run with
       `view=flat` differ from those of the reference commit in at most 0.5 % of the pixels
       by more than 8/255.
-- [ ] AC-06 (always, local: pinned Chromium): Without `view=flat`, every DOVE scene of
-      `frames` differs from the same scene with `view=flat` in at least 1 % of the pixels
-      (the extruded sides are visible).
+- [ ] AC-06 (state, local: pinned Chromium): While the graphics quality is not Low and
+      `view=flat` is not set, every DOVE scene of `frames` differs from the same scene with
+      `view=flat` in at least 1 % of the pixels (the extruded sides are visible).
 - [ ] AC-07 (always, local: pinned Chromium): The original HUD (setting „HUD: original") is
       the same in both views: in the `frames` scene with the original HUD, the bottom 14 %
       of the picture differs between the views in at most 0.5 % of its pixels.
 - [ ] AC-08 (always): DOVE's golden replays and their hashes are unchanged.
 - [ ] AC-09 (always): The built site passes `bun run budget` with the limits in force when
       this spec is built (120 KB gzip per file, 500 KB gzip in total).
-- [ ] AC-10 (always, local: pinned Chromium): In every DOVE scene of `bun run perf:render`
-      at the default resolution, the draw calls per drawn frame are at most one more than
-      in the flat view.
+- [ ] AC-10 (always, local: pinned Chromium): The extruded sides cost at most one draw call:
+      in every DOVE scene of `bun run perf:render` at the default resolution, measured when
+      this spec is built (before light and shadow exist), the draw calls per drawn frame are
+      at most one more than with `view=flat`.
 - ~~AC-11 (always): budget~~ dropped: the revision reordered the criteria; the budget is
   AC-09 now.
 
 ## Technical notes
 
+- Depths: decoration 60, front stars 150, back stars and background picture 300 playfield
+  pixels behind the plane; the sides reach 32 deep, so they are always in front of them.
 - The camera is a perspective camera straight in front of the playfield centre, at the
   distance at which the playfield plane exactly fills the playfield rectangle (vertical
   field of view 30°), with a view offset so that the playfield fills the top 410 rows of the
@@ -120,12 +128,13 @@ extruded sides.
 
 | Scenario | Expected behavior |
 | -------- | ----------------- |
-| A sprite in the exact centre of the picture | No side shows (the sides lie straight behind the face) |
+| A sprite in the exact centre of the playfield (320, 205) | No side shows (the sides lie straight behind the face) |
 | Two sprites overlap | Both faces are drawn over all sides; faces keep the flat view's order |
 | The level shakes (big kill) | The playfield sprites, their sides and the background layers shake together, as the whole field does today |
 | `hudMode = modern` cuts the view to the playfield (`setView`) | Sides that reach below row 410 are cut with the field, as everything else |
 | Resolution `original` or `xbr` | The 2.5D picture is drawn at 640 × 480 and upscaled as today; `hd` draws it at the canvas resolution |
 | A pin is taken without `view=flat` | Its picture is the 2.5D one; its positions are playfield positions as before |
+| A pin taken in one view is re-shot | The pin records its URL options, `view=flat` included, and `pin:drive reshoot` uses them, so it re-shoots the same view |
 | Reduced motion | Nothing changes: the view does not move in 2.5D either |
 
 ## Assumptions

@@ -26,11 +26,12 @@ from the original sprites at runtime. `assets/**` is not touched.
 - **Logical picture**, **playfield sprites**, **background layers**, **extruded sides** — as
   in `dove-25d-view`.
 - **Light sources** — a fixed key light from the upper left of the screen for the whole
-  level, plus a short-lived point light at every explosion and at the ship's beam while it
-  is charged; shots of the player glow on the playfield plane.
-- **Shadow** — a dark, semi-transparent copy of the silhouette of every playfield sprite,
-  drawn on the background layer directly behind the playfield plane, offset away from the
-  key light (down and to the right).
+  level; a point light at each of the 8 newest explosions while they last; one more point
+  light at the ship's beam while it is charged (it never takes an explosion's place).
+- **Shadow** — a dark, semi-transparent copy of the silhouette of every playfield sprite on
+  a shadow plane 40 playfield pixels behind the playfield plane (behind the deepest
+  extruded side at 32, in front of the decoration at 60), offset away from the key light
+  by 6 pixels to the right and 8 down.
 - **Graphics quality** — the shell setting „Graphics" („Grafik" in German) with the values
   Auto, Low and High (Auto, Niedrig, Hoch), default Auto. The shell resolves Auto: Low when
   it detects software rendering, High otherwise and when the detection gives no answer.
@@ -60,15 +61,16 @@ from the original sprites at runtime. `assets/**` is not touched.
       key light: of two pixels of the same colour in a sprite, one on an edge
       facing the light and one on an edge facing away, the facing one is drawn brighter.
 - [ ] AC-02 (event): When, with graphics quality High, an explosion starts, then as long as
-      it lasts and is among the 8 newest explosions, the playfield sprites within 120
-      playfield pixels of it are drawn brighter than the same sprites without it, the nearer
-      the brighter.
+      it lasts and is among the 8 newest explosions, every pixel of a playfield sprite
+      within 120 playfield pixels of the explosion's centre that is not already white is
+      drawn brighter than without the explosion, the nearer the brighter.
 - [ ] AC-03 (state): While the graphics quality is High, every playfield sprite casts a
       shadow on the background as defined; the shadow does not cover any playfield sprite
       or its extruded sides.
 - ~~AC-04 (state): extruded sprites~~ dropped: moved to `dove-25d-view` (AC-02, AC-03), where the revised view gets its depth from them.
 - [ ] AC-05 (state): While the graphics quality is Low, DOVE draws its levels without
-      lighting, shadows and extruded sides; the picture then equals the flat view's.
+      lighting, shadows and extruded sides; the picture then equals the flat view's within
+      the tolerance of `dove-25d-view` AC-05 (0.5 % of the pixels by more than 8/255).
 - [ ] AC-06 (event): When the player opens Settings, then the section Display offers
       „Graphics" with Auto, Low and High in German and English, Auto preselected; a chosen
       value survives a reload, and a stored value the shell does not know reads as Auto.
@@ -91,6 +93,9 @@ from the original sprites at runtime. `assets/**` is not touched.
 
 - `GameHost` gets `graphics?: () => "low" | "high"`, read live like `scaleMode`; a game
   without it treats it as High. It is the one contract change of this spec.
+- The browser scripts run under SwiftShader, where Auto resolves to Low: the `frames` and
+  `perf:render` scenes therefore set „Graphics" explicitly (High in the existing scenes,
+  plus `-low` scenes for Low), so the measured quality is never left to the detection.
 - Normals come from each sprite atlas at load time (height from alpha and luminance,
   Sobel), kept as a second texture per atlas; the sprite batch then binds colour and normal
   textures in pairs, so up to 8 atlases per draw call.
@@ -105,7 +110,8 @@ from the original sprites at runtime. `assets/**` is not touched.
 | The shell's software detection gives no answer (no WebGL in the probe) | Auto reads as High; if WebGL2 is missing too, DOVE shows its note (`dove-threejs-renderer` AC-11) |
 | „Graphics" changes while the game is paused | The paused picture stays; the next drawn frame uses the new value |
 | A sprite with soft (semi-transparent) edges | Its shadow and slices follow its alpha; pixels with alpha 0 add nothing |
-| Reduced motion | Lighting and shadows stay; the explosion lights fade instead of flashing |
+| Reduced motion | No change: lights and shadows do not move the picture |
+| „Graphics" changes from Low to High in a level | The next frame is lit: the normals of every loaded atlas are computed when it loads, whatever the quality |
 
 ## Assumptions
 
