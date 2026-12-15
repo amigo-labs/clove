@@ -1,6 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import type { KeyState, PointerState } from "@clove/core";
-import { DOVE_DEPTH, PlayfieldView, type SpriteBatch, type SpriteLayer } from "@clove/three-kit";
+import {
+  DOVE_DEPTH,
+  PlayfieldView,
+  type SpriteBatch,
+  type SpriteLayer,
+  depthScale,
+} from "@clove/three-kit";
 import { DoveInput } from "../src/input";
 import { SHIP_HIT } from "../src/sim/constants";
 import { targetOf } from "../src/sim/input";
@@ -15,6 +21,8 @@ interface Added {
   readonly dy: number;
   readonly z: number;
   readonly scale: number;
+  readonly cx: number;
+  readonly cy: number;
   readonly shade: number;
   readonly opacity: number;
 }
@@ -30,12 +38,12 @@ function recorder(): { batch: SpriteBatch; added: Added[]; lights: number[][] } 
       dy = 0,
       z = 0,
       scale = 1,
-      _cx = 0,
-      _cy = 0,
+      cx = 0,
+      cy = 0,
       shade = 1,
       opacity = 1,
     ) {
-      added.push({ layer, dx, dy, z, scale, shade, opacity });
+      added.push({ layer, dx, dy, z, scale, cx, cy, shade, opacity });
     },
     lights: lights.map((l) => ({
       set(x: number, y: number, z: number) {
@@ -91,13 +99,34 @@ describe("DOVE 2,5D: Tiefe durch extrudierte Sprites", () => {
   });
 
   test("hintere Ebenen zuerst, in der Tiefe und so vergrößert, dass sie gleich erscheinen", () => {
-    const { field } = draw(false);
+    const { r, field } = draw(false);
     // vergrößert und farbig: die hinteren Ebenen (die Schatten sind schwarz)
     const back = field.filter((a) => a.scale !== 1 && a.shade > 0);
     expect(back.length).toBe(4);
     expect(field.slice(0, 4)).toEqual(back);
-    for (const a of back) expect(a.z).toBeLessThan(-32);
+    for (const a of back) {
+      expect(a.z).toBeLessThan(-32);
+      // um die Spielfeldmitte genau so vergrößert, dass jeder Punkt am Platz der flachen Ansicht erscheint
+      expect(a.scale).toBe(depthScale(DOVE_DEPTH, a.z));
+      expect([a.cx, a.cy]).toEqual([DOVE_DEPTH.width / 2, DOVE_DEPTH.height / 2]);
+      const view = new PlayfieldView(DOVE_DEPTH, 640, 480);
+      for (const [x, y] of [
+        [0, 0],
+        [640, 410],
+        [100, 300],
+      ] as const) {
+        const scaled = { x: a.cx + (x - a.cx) * a.scale, y: a.cy + (y - a.cy) * a.scale };
+        const drawn = view.toPicture(scaled.x, scaled.y, a.z);
+        expect(Math.abs(drawn.x - x)).toBeLessThan(0.01);
+        expect(Math.abs(drawn.y - y)).toBeLessThan(0.01);
+      }
+    }
     expect(back.map((a) => a.z)).toEqual(back.map((a) => a.z).toSorted((p, q) => p - q));
+    expect(new Set(back.map((a) => a.layer))).toEqual(
+      new Set(
+        ["background", "starsBack", "starsFront", "deco"].map((n) => r.layerFor(n as LayerName)),
+      ),
+    );
   });
 
   test("8 Schichten je Sprite-Ebene, hinten zuerst und dunkler, die Vorderseiten zuletzt", () => {
