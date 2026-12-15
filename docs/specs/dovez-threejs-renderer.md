@@ -31,7 +31,13 @@ meshes, the mosaic transition and the logos and easter egg drawn in the canvas.
 - **Base commit** — the parent of the first commit that implements this spec, named by its
   hash in `## Evidence`; its `frames --save` pictures and `perf:render` counts are the
   reference.
-- **Level is shown** — as in `dove-threejs-renderer`, for a DoveZ level.
+- **Level is shown** — DoveZ started with `#/dovez?level=level1-1_skyfight&invincible=1&from=300`
+  (the smoke test's level): two browser screenshots of the canvas, 500 ms apart while the
+  level is not held, each hold more than one colour and differ from each other (the level
+  scrolls).
+- **Draw calls per drawn frame** — as in `dove-threejs-renderer`: the mean draws divided by
+  the mean screen renders that `perf:render` reports; a screen render is a clear of the
+  default framebuffer, which the final pass to the canvas does once per drawn frame.
 - **Leaving DoveZ** — the route changes from DoveZ to the launcher or to DOVE.
 
 ## Scope
@@ -53,9 +59,11 @@ meshes, the mosaic transition and the logos and easter egg drawn in the canvas.
   after this spec nothing should use them any more.
 - DoveZ's debug views (asset and level viewer) — because they draw with the DOM, not with
   PixiJS.
-- Refreshing the DoveZ hashes in `frames.json` for their own sake — because they are stale
-  since an update of `playwright-core`; this spec rewrites them as part of its intended
-  image change.
+- Changing the picture — because this step only swaps the renderer. The pictures stay equal
+  within AC-02's tolerance, but their bytes, and so their hashes, change; `frames.json` gets
+  the new DoveZ hashes (they are stale anyway since an update of `playwright-core`).
+- Restoring a lost WebGL context during a level — because the PixiJS renderer has none
+  either; a separate feature.
 
 ## Acceptance criteria
 
@@ -72,12 +80,12 @@ meshes, the mosaic transition and the logos and easter egg drawn in the canvas.
       this spec is built (120 KB gzip per file, 500 KB gzip in total).
 - [ ] AC-05 (always, local: pinned Chromium): In every DoveZ scene of `bun run perf:render`,
       run with the default resolution, with `--resolution=xbr` and with `--resolution=hd`,
-      the draw calls per drawn frame are at most those measured at the base commit on the
-      same machine, plus one where the base used a separate copy pass that three.js does as
-      a draw.
+      the draw calls per drawn frame are at most one more than those measured at the base
+      commit on the same machine (room for copies that three.js does as a draw where WebGL
+      copied before).
 - [ ] AC-06 (event): When the player leaves DoveZ, then the WebGL context of DoveZ's canvas
-      is lost, and when DoveZ is opened again afterwards, five times in a row, its level is
-      shown each time.
+      is lost, and when the level of the definition is opened again afterwards, five times in
+      a row, the level is shown each time.
 - [ ] AC-07 (error): If DoveZ cannot create a WebGL2 context on its canvas, then opening
       DoveZ shows a note in the player's language (German, English or Russian) that the
       browser does not support the needed graphics, and the player gets back to the
@@ -85,7 +93,12 @@ meshes, the mosaic transition and the logos and easter egg drawn in the canvas.
 - [ ] AC-08 (state): While pin mode is on, a pin taken in a DoveZ level holds a canvas
       picture with more than one colour.
 - [ ] AC-09 (event): When DoveZ is started offline after its game data was installed, then
-      its main menu and a level are shown as today.
+      its main menu appears with at least its four entries (New, Load, Options, Exit) and the
+      level of the definition is shown.
+- [ ] AC-10 (always): The canvas scenes outside the levels still draw: the smoke test's
+      checks of the logos (at least 2 % lit pixels), the cut-scene stage (20 %) and the
+      easter egg (5 %) pass, and the mosaic transition shows a picture that is neither
+      black nor equal to its start picture halfway through.
 
 ## Technical notes
 
@@ -103,7 +116,7 @@ meshes, the mosaic transition and the logos and easter egg drawn in the canvas.
 | A level with background 3 (veil, no clear) runs for minutes | The veil builds up as with PixiJS; nothing is cleared between frames |
 | Resolution changes during a level | The backbuffer, still frame and copy target follow the new resolution as today; `blur` and `lens` stay 64 × 64 |
 | Two players | Both ships, HUDs and pointers as today |
-| The mosaic transition between screens | Same steps and timing as today |
+| The mosaic transition between screens | Same steps and timing as with PixiJS (AC-10 checks that it draws) |
 | The player switches DoveZ → DOVE → DoveZ | Each game gets its own canvas and context; neither leaves GPU resources behind |
 
 ## Assumptions
@@ -132,8 +145,12 @@ Base commit: —
 | AC-07 |      | open   |        |
 | AC-08 |      | open   |        |
 | AC-09 |      | open   |        |
+| AC-10 |      | open   |        |
 
 ## Decisions
 
+- 2026-12-15 (clarification): The level, the counting of draw calls and the checks of the
+  canvas scenes outside levels are named; the hash rewrite is stated as a consequence of
+  the renderer swap, not as an image change.
 - 2026-12-15: Same net as `dove-threejs-renderer`: picture equal within 0.5 % / 8 of 255,
   draw calls per drawn frame, replays and level hashes unchanged.
