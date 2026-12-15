@@ -12,12 +12,19 @@ import {
   Scene,
   type Texture,
   Vector2,
+  Vector3,
   type WebGLRenderer,
 } from "three";
 import type { Frame } from "./TextureRegistry";
 
 /** Texturen je Draw Call (WebGL2 garantiert 16 Textureinheiten im Fragment-Shader). */
 export const MAX_TEXTURES = 16;
+/** Beleuchtet: Farbe und Normale je Bild, also halb so viele Bilder je Draw Call. */
+export const MAX_LIT_TEXTURES = MAX_TEXTURES / 2;
+/** Punktlichter je Bild (die 8 neuesten Explosionen und der Beam). */
+export const MAX_LIGHTS = 9;
+/** Reichweite eines Punktlichts in Spielfeldpixeln. */
+export const LIGHT_RANGE = 120;
 
 /**
  * Eine Zeichenebene: Rechtecke mit Bildausschnitt, Lage, Größe, Tönung und
@@ -26,6 +33,8 @@ export const MAX_TEXTURES = 16;
  * zeigt es noch einmal).
  */
 export class SpriteLayer {
+  /** Beleuchtet: Relief aus den Normalen des Bildes oder als Kugel (Schüsse, Extras). */
+  shape: "relief" | "sphere" = "relief";
   count = 0;
   readonly frames: Frame[] = [];
   readonly x: number[] = [];
@@ -70,10 +79,17 @@ in vec3 position;
 in vec2 uv;
 in vec4 color;
 in float tex;
+in vec3 local;
 out vec2 vUV;
 out vec4 vColor;
+out vec2 vPos;
+out vec2 vLocal;
 flat out int vTex;
+flat out int vSphere;
 void main() {
+  vLocal = local.xy;
+  vSphere = int(local.z + 0.5);
+  vPos = position.xy;
   vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
   // flach: auf ganze Pixel des Ziels runden wie Pixis roundPixels
   if (uRound) p.xy = (floor((p.xy * 0.5 + 0.5) * uTargetSize + 0.5) / uTargetSize) * 2.0 - 1.0;
@@ -83,6 +99,107 @@ void main() {
   vTex = int(tex + 0.5);
 }
 `;
+
+/** Stärke des Schlüssellichts im beleuchteten Shader. */
+export const KEY_STRENGTH = 0.9;
+/** Glanzpunkt der Kugeln: Stärke und Schärfe. */
+export const SPHERE_SHINE = 0.8;
+export const SPHERE_SHARPNESS = 16;
+
+/**
+ * Normale einer Kugel über dem Rechteck eines Sprites (Lage 0…1, oben links 0,0), y nach
+ * oben wie in der Welt; außerhalb des Kreises die Normale des Randes.
+ */
+export function sphereNormal(lx: number, ly: number): { x: number; y: number; z: number } {
+  const px = lx * 2 - 1;
+  const py = ly * 2 - 1;
+  const z = Math.sqrt(Math.max(0, 1 - px * px - py * py));
+  const len = Math.hypot(px, py, z) || 1;
+  return { x: px / len, y: -py / len, z: z / len };
+}
+
+/** Glanzpunkt einer Kugel bei Normale `n` (Spiegelung des Schlüssellichts zur Kamera). */
+export function sphereShine(
+  n: { readonly x: number; readonly y: number; readonly z: number },
+  key: { readonly x: number; readonly y: number; readonly z: number },
+): number {
+  // Spiegelung von -key an n, Blick entlang +z: z-Anteil von reflect(-key, n)
+  const d = n.x * key.x + n.y * key.y + n.z * key.z;
+  const rz = 2 * d * n.z - key.z;
+  return SPHERE_SHINE * Math.pow(Math.max(0, rz), SPHERE_SHARPNESS);
+}
+
+/**
+ * Helligkeitsfaktor eines Pixels im beleuchteten Shader, als Funktion für Tests: dieselbe
+ * Formel wie `litFragment` — Schlüssellicht gegenüber einer flachen Fläche, dazu die
+ * Punktlichter (x, y in Spielfeldpixeln, z Stärke) linear bis `LIGHT_RANGE`, auf 0,5…2.
+ */
+export function lightFactor(
+  normal: { readonly x: number; readonly y: number; readonly z: number },
+  key: { readonly x: number; readonly y: number; readonly z: number },
+  lights: readonly { readonly x: number; readonly y: number; readonly z: number }[],
+  at: { readonly x: number; readonly y: number },
+): number {
+  const len = Math.hypot(normal.x, normal.y, normal.z);
+  const dot = (normal.x * key.x + normal.y * key.y + normal.z * key.z) / len;
+  let f = 1 + KEY_STRENGTH * (dot - key.z);
+  for (const l of lights) {
+    const d = Math.hypot(at.x - l.x, at.y - l.y);
+    f += l.z * Math.max(0, 1 - d / LIGHT_RANGE);
+  }
+  return Math.min(2, Math.max(0.5, f));
+}
+
+/**
+ * Beleuchteter Fragment-Shader: Farbe und Normale nach Index, dann ein Faktor aus dem
+ * Schlüssellicht (gegenüber einer flachen Fläche, die unverändert bleibt) und den
+ * Punktlichtern (linear bis `LIGHT_RANGE`), begrenzt auf 0,5…2.
+ */
+function litFragment(): string {
+  const pick = Array.from(
+    { length: MAX_LIT_TEXTURES },
+    (_, i) =>
+      `${i === 0 ? "" : "else "}if (vTex == ${i}) { c = texture(uTex[${i}], vUV); n = texture(uNorm[${i}], vUV).xyz; }`,
+  ).join("\n  ");
+  return `
+precision highp float;
+precision highp int;
+uniform sampler2D uTex[${MAX_LIT_TEXTURES}];
+uniform sampler2D uNorm[${MAX_LIT_TEXTURES}];
+uniform vec3 uKey;
+uniform float uKeyStrength;
+uniform vec3 uLights[${MAX_LIGHTS}];
+in vec2 vUV;
+in vec4 vColor;
+in vec2 vPos;
+in vec2 vLocal;
+flat in int vTex;
+flat in int vSphere;
+out vec4 fragColor;
+void main() {
+  vec4 c = vec4(0.0);
+  vec3 n = vec3(0.5, 0.5, 1.0);
+  ${pick}
+  vec3 normal = normalize(n * 2.0 - 1.0);
+  float shine = 0.0;
+  if (vSphere == 1) {
+    // Kugel über dem Rechteck: Normale aus der Lage, Glanzpunkt vom Schlüssellicht
+    vec2 p = vLocal * 2.0 - 1.0;
+    normal = normalize(vec3(p.x, -p.y, sqrt(max(0.0, 1.0 - dot(p, p)))));
+    float rz = 2.0 * dot(normal, uKey) * normal.z - uKey.z;
+    shine = ${SPHERE_SHINE.toFixed(2)} * pow(max(0.0, rz), ${SPHERE_SHARPNESS.toFixed(1)});
+  }
+  float f = 1.0 + uKeyStrength * (dot(normal, uKey) - uKey.z) + shine;
+  for (int i = 0; i < ${MAX_LIGHTS}; i++) {
+    float d = distance(vPos, uLights[i].xy);
+    f += uLights[i].z * max(0.0, 1.0 - d / ${LIGHT_RANGE.toFixed(1)});
+  }
+  f = clamp(f, 0.5, 2.0);
+  // vormultipliziert: Farbe nie über der Deckkraft
+  fragColor = vec4(min(c.rgb * f, vec3(c.a)), c.a) * vColor;
+}
+`;
+}
 
 /** Fragment-Shader: Textur nach Index (Sampler-Arrays nur mit konstantem Index), mal Tönung. */
 function fragment(): string {
@@ -124,6 +241,17 @@ export class SpriteBatch {
   private readonly geometry = new BufferGeometry();
   private readonly mesh: Mesh<BufferGeometry, RawShaderMaterial[]>;
   private readonly materials: RawShaderMaterial[] = [];
+  private readonly litMaterials: RawShaderMaterial[] = [];
+  /** Beleuchtet zeichnen (2,5D-Licht); gilt ab dem nächsten `begin()`. */
+  lit = false;
+  private drawLit = false;
+  /** Normalen je Bildtextur; ohne Angabe flach. */
+  normals: ((t: Texture) => Texture) | undefined;
+  /** Schlüssellicht: Richtung (Welt, y nach oben, zur Kamera +z) und Stärke. */
+  readonly key = new Vector3(-0.45, 0.55, 0.7).normalize();
+  private readonly keyStrength = { value: KEY_STRENGTH };
+  /** Punktlichter: je x, y (Spielfeldpixel) und Stärke; 0 = aus. */
+  readonly lights = Array.from({ length: MAX_LIGHTS }, () => new Vector3());
   private readonly targetSize = new Vector2(1, 1);
   /** Auf Pixel runden (flache Ansicht); in der Perspektive aus. */
   private readonly round = { value: true };
@@ -133,6 +261,8 @@ export class SpriteBatch {
   private uv = new Float32Array(0);
   private color = new Float32Array(0);
   private tex = new Float32Array(0);
+  /** Lage im Rechteck (0…1) und Form (1 = Kugel) je Ecke. */
+  private local = new Float32Array(0);
   /** Rechtecke im laufenden Bild. */
   private quads = 0;
   /** Texturen des offenen Draw Calls und sein erstes Rechteck. */
@@ -172,6 +302,7 @@ export class SpriteBatch {
     this.uv = copy(this.uv, 2);
     this.color = copy(this.color, 4);
     this.tex = copy(this.tex, 1);
+    this.local = copy(this.local, 3);
     const index = new Uint32Array(cap * INDICES);
     for (let q = 0; q < cap; q++) {
       const v = q * CORNERS;
@@ -185,9 +316,41 @@ export class SpriteBatch {
     this.geometry.setAttribute("uv", new BufferAttribute(this.uv, 2));
     this.geometry.setAttribute("color", new BufferAttribute(this.color, 4));
     this.geometry.setAttribute("tex", new BufferAttribute(this.tex, 1));
+    this.geometry.setAttribute("local", new BufferAttribute(this.local, 3));
+  }
+
+  private litMaterial(i: number): RawShaderMaterial {
+    let m = this.litMaterials[i];
+    if (!m) {
+      m = new RawShaderMaterial({
+        glslVersion: GLSL3,
+        vertexShader: VERTEX,
+        fragmentShader: litFragment(),
+        uniforms: {
+          uTex: { value: Array.from({ length: MAX_LIT_TEXTURES }, () => this.white) },
+          uNorm: { value: Array.from({ length: MAX_LIT_TEXTURES }, () => this.white) },
+          uTargetSize: { value: this.targetSize },
+          uRound: this.round,
+          uKey: { value: this.key },
+          uKeyStrength: this.keyStrength,
+          uLights: { value: this.lights },
+        },
+        blending: CustomBlending,
+        blendSrc: OneFactor,
+        blendDst: OneMinusSrcAlphaFactor,
+        blendSrcAlpha: OneFactor,
+        blendDstAlpha: OneMinusSrcAlphaFactor,
+        depthTest: false,
+        depthWrite: false,
+        side: DoubleSide,
+      });
+      this.litMaterials[i] = m;
+    }
+    return m;
   }
 
   private material(i: number): RawShaderMaterial {
+    if (this.drawLit) return this.litMaterial(i);
     let m = this.materials[i];
     if (!m) {
       m = new RawShaderMaterial({
@@ -218,6 +381,7 @@ export class SpriteBatch {
   begin(): void {
     this.quads = 0;
     this.batches = 0;
+    this.drawLit = this.lit;
     this.batchStart = 0;
     this.batchTextures = [];
     this.geometry.clearGroups();
@@ -229,7 +393,14 @@ export class SpriteBatch {
     if (count === 0) return;
     const m = this.material(this.batches);
     const slots = m.uniforms["uTex"]!.value as Texture[];
-    for (let s = 0; s < MAX_TEXTURES; s++) slots[s] = this.batchTextures[s] ?? this.white;
+    for (let s = 0; s < slots.length; s++) slots[s] = this.batchTextures[s] ?? this.white;
+    const normals = m.uniforms["uNorm"]?.value as Texture[] | undefined;
+    if (normals) {
+      for (let s = 0; s < normals.length; s++) {
+        const t = this.batchTextures[s];
+        normals[s] = t && this.normals ? this.normals(t) : this.white;
+      }
+    }
     this.geometry.addGroup(this.batchStart * INDICES, count * INDICES, this.batches);
     this.batches++;
     this.batchStart = this.quads;
@@ -264,12 +435,14 @@ export class SpriteBatch {
     opacity = 1,
   ): void {
     if (this.quads + layer.count > this.capacity) this.grow(this.quads + layer.count);
-    const { position, uv, color, tex } = this;
+    const { position, uv, color, tex, local } = this;
+    const sphere = layer.shape === "sphere" ? 1 : 0;
     for (let i = 0; i < layer.count; i++) {
       const f = layer.frames[i]!;
       let slot = this.batchTextures.indexOf(f.texture);
       if (slot < 0) {
-        if (this.batchTextures.length === MAX_TEXTURES) this.close();
+        if (this.batchTextures.length === (this.drawLit ? MAX_LIT_TEXTURES : MAX_TEXTURES))
+          this.close();
         slot = this.batchTextures.length;
         this.batchTextures.push(f.texture);
       }
@@ -314,19 +487,22 @@ export class SpriteBatch {
       }
       p = q * CORNERS;
       tex[p] = tex[p + 1] = tex[p + 2] = tex[p + 3] = slot;
+      p = q * CORNERS * 3;
+      local.set([0, 0, sphere, 1, 0, sphere, 1, 1, sphere, 0, 1, sphere], p);
     }
   }
 
   /** Bild abschließen: Puffer und Draw Calls für das nächste Zeichnen bereitstellen. */
   end(): void {
     this.close();
-    this.mesh.material = this.materials.slice(0, this.batches);
+    this.mesh.material = (this.drawLit ? this.litMaterials : this.materials).slice(0, this.batches);
     const vertices = this.quads * CORNERS;
     for (const [name, per] of [
       ["position", 3],
       ["uv", 2],
       ["color", 4],
       ["tex", 1],
+      ["local", 3],
     ] as const) {
       const attr = this.geometry.getAttribute(name) as BufferAttribute;
       attr.clearUpdateRanges();
@@ -343,7 +519,8 @@ export class SpriteBatch {
 
   dispose(): void {
     this.geometry.dispose();
-    for (const m of this.materials) m.dispose();
+    for (const m of [...this.materials, ...this.litMaterials]) m.dispose();
     this.materials.length = 0;
+    this.litMaterials.length = 0;
   }
 }

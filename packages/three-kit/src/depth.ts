@@ -16,6 +16,7 @@ export interface DepthViewOptions {
   readonly fov: number;
 }
 
+/** DOVEs Spielfeld: 640 × 410 Pixel, senkrechter Bildwinkel 30°. */
 export const DOVE_DEPTH: DepthViewOptions = { width: 640, height: 410, fov: 30 };
 
 /** Abstand der Kamera zur Spielfeldebene, bei dem diese genau das Spielfeld füllt. */

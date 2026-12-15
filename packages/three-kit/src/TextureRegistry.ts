@@ -8,6 +8,7 @@ import {
   UnsignedByteType,
   type WebGLRenderer,
 } from "three";
+import { normalMap } from "./normals";
 
 /**
  * Ausschnitt eines Bildes: Textur, Texturkoordinaten (oben links 0,0) und Größe
@@ -48,6 +49,10 @@ function pixelTexture(t: Texture): Texture {
  */
 export class TextureRegistry {
   private readonly sources = new Map<string, Texture>();
+  /** Normalen je Bildtextur (2,5D-Licht), beim Laden berechnet. */
+  private readonly normalMaps = new Map<Texture, Texture>();
+  /** Flache Normale für Texturen ohne eigene (z. B. die weiße Fläche). */
+  readonly flatNormal: Texture;
   /** Weiße Fläche für Rechtecke und Punkte (eingefärbt per Tönung). */
   readonly white: Frame;
 
@@ -59,6 +64,14 @@ export class TextureRegistry {
       new DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1, RGBAFormat, UnsignedByteType),
     );
     this.white = { texture: t, u0: 0, v0: 0, u1: 1, v1: 1, width: 1, height: 1 };
+    this.flatNormal = pixelTexture(
+      new DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1, RGBAFormat, UnsignedByteType),
+    );
+  }
+
+  /** Normalen zu einer Textur dieser Registry (flach, wo es keine gibt). */
+  normal(texture: Texture): Texture {
+    return this.normalMaps.get(texture) ?? this.flatNormal;
   }
 
   async load(ids: readonly string[]): Promise<void> {
@@ -80,6 +93,11 @@ export class TextureRegistry {
           const texture = pixelTexture(new Texture(bitmap));
           this.gpu?.initTexture(texture);
           this.sources.set(id, texture);
+          const normals = normalsOf(bitmap);
+          if (normals) {
+            this.gpu?.initTexture(normals);
+            this.normalMaps.set(texture, normals);
+          }
         }),
     );
   }
@@ -111,6 +129,8 @@ export class TextureRegistry {
       const t = this.sources.get(id);
       if (!t) continue;
       this.sources.delete(id);
+      this.normalMaps.get(t)?.dispose();
+      this.normalMaps.delete(t);
       release(t);
     }
   }
@@ -118,11 +138,33 @@ export class TextureRegistry {
   destroy(): void {
     for (const t of this.sources.values()) release(t);
     this.sources.clear();
+    for (const n of this.normalMaps.values()) n.dispose();
+    this.normalMaps.clear();
     this.white.texture.dispose();
+    this.flatNormal.dispose();
   }
 }
 
 function release(t: Texture): void {
   t.dispose();
   (t.image as ImageBitmap | null)?.close?.();
+}
+
+/** Normalen eines geladenen Bildes; ohne 2D-Canvas (Tests, alte Browser) keine. */
+function normalsOf(bitmap: ImageBitmap): Texture | undefined {
+  if (typeof OffscreenCanvas === "undefined") return undefined;
+  const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+  const g = canvas.getContext("2d");
+  if (!g) return undefined;
+  g.drawImage(bitmap, 0, 0);
+  const { data } = g.getImageData(0, 0, bitmap.width, bitmap.height);
+  return pixelTexture(
+    new DataTexture(
+      normalMap(data, bitmap.width, bitmap.height),
+      bitmap.width,
+      bitmap.height,
+      RGBAFormat,
+      UnsignedByteType,
+    ),
+  );
 }
