@@ -7,32 +7,30 @@ games: [dove, shell]
 milestone: M9
 ---
 
-# DOVE in 2.5D: light, shadow, extruded sprites and the „Graphics" setting
+# DOVE in 2.5D: light, shadow and the „Graphics" setting
 
 ## Context
 
-`dove-25d-view` puts DOVE's playfield into a perspective view with depth layers and a
-following camera. The owner's 2.5D decision (design spec, „Renderer three.js *(M9)*") also
-asks for light and shadow and for sprites extruded from the original bitmaps, and for a
-quality setting „Graphics: Auto | Low | High" so that weak devices stay playable: Auto picks
-Low when the shell detects software rendering; Low draws layers and parallax only, without
-shadows and extrusion.
+`dove-25d-view` keeps DOVE's perspective exactly as it is and gives the world depth:
+extruded playfield sprites whose sides show away from the picture centre, and background
+layers lying deeper. The owner's 2.5D decision (design spec, „Renderer three.js *(M9)*")
+also asks for light and shadow, and for a quality setting „Graphics: Auto | Low | High" so
+that weak devices stay playable: Auto picks Low when the shell detects software rendering;
+Low draws the plain picture without lighting, shadows and extruded sides.
 
 There are no 3D models and no normal maps among the assets; depth and surface relief come
 from the original sprites at runtime. `assets/**` is not touched.
 
 ## Definitions
 
-- **Logical picture**, **playfield plane**, **background layers** — as in `dove-25d-view`.
+- **Logical picture**, **playfield sprites**, **background layers**, **extruded sides** — as
+  in `dove-25d-view`.
 - **Light sources** — a fixed key light from the upper left of the screen for the whole
   level, plus a short-lived point light at every explosion and at the ship's beam while it
   is charged; shots of the player glow on the playfield plane.
-- **Shadow** — a dark, semi-transparent copy of the silhouette of every sprite on the
-  playfield plane, drawn on the nearest background layer, offset away from the key light by
-  an amount that grows with the layer's depth.
-- **Extruded sprite** — a sprite on the playfield plane drawn with visible thickness: under
-  the camera's tilt its sides show as darker slices behind its face, its opaque pixels
-  only.
+- **Shadow** — a dark, semi-transparent copy of the silhouette of every playfield sprite,
+  drawn on the background layer directly behind the playfield plane, offset away from the
+  key light (down and to the right).
 - **Graphics quality** — the shell setting „Graphics" („Grafik" in German) with the values
   Auto, Low and High (Auto, Niedrig, Hoch), default Auto. The shell resolves Auto: Low when
   it detects software rendering, High otherwise and when the detection gives no answer.
@@ -41,10 +39,9 @@ from the original sprites at runtime. `assets/**` is not touched.
 
 ### In scope
 
-- Relief lighting of the sprites on the playfield plane from the key light and the point
-  lights, with normals derived from the sprites at load time.
+- Relief lighting of the playfield sprites and their extruded sides from the key light and
+  the point lights, with normals derived from the sprites at load time.
 - Shadows of the playfield sprites on the background.
-- Extruded playfield sprites.
 - The „Graphics" setting in the shell (de/en), stored with the other settings, passed to
   the game live, and DOVE following it.
 
@@ -59,22 +56,19 @@ from the original sprites at runtime. `assets/**` is not touched.
 
 ## Acceptance criteria
 
-- [ ] AC-01 (state): While the graphics quality is High, a sprite on the playfield plane is
-      shaded by the key light: of two pixels of the same colour in a sprite, one on an edge
+- [ ] AC-01 (state): While the graphics quality is High, a playfield sprite is shaded by the
+      key light: of two pixels of the same colour in a sprite, one on an edge
       facing the light and one on an edge facing away, the facing one is drawn brighter.
 - [ ] AC-02 (event): When, with graphics quality High, an explosion starts, then as long as
       it lasts and is among the 8 newest explosions, the playfield sprites within 120
       playfield pixels of it are drawn brighter than the same sprites without it, the nearer
       the brighter.
-- [ ] AC-03 (state): While the graphics quality is High, every sprite on the playfield
-      plane casts a shadow on the background as defined; the shadow does not cover any
-      sprite of the playfield plane.
-- [ ] AC-04 (state): While the graphics quality is High, every playfield sprite shows
-      darker slices of its silhouette behind its face; when the camera follows a ship to one
-      side, the slices show beside the face on that side of the screen (camera right →
-      slices right of the face), and transparent pixels of the sprite add no slices.
-- [ ] AC-05 (state): While the graphics quality is Low, DOVE draws the view of
-      `dove-25d-view` without lighting, shadows and extrusion.
+- [ ] AC-03 (state): While the graphics quality is High, every playfield sprite casts a
+      shadow on the background as defined; the shadow does not cover any playfield sprite
+      or its extruded sides.
+- ~~AC-04 (state): extruded sprites~~ dropped: moved to `dove-25d-view` (AC-02, AC-03), where the revised view gets its depth from them.
+- [ ] AC-05 (state): While the graphics quality is Low, DOVE draws its levels without
+      lighting, shadows and extruded sides; the picture then equals the flat view's.
 - [ ] AC-06 (event): When the player opens Settings, then the section Display offers
       „Graphics" with Auto, Low and High in German and English, Auto preselected; a chosen
       value survives a reload, and a stored value the shell does not know reads as Auto.
@@ -91,7 +85,7 @@ from the original sprites at runtime. `assets/**` is not touched.
       renders) are at most 8 on High, and on Low at most those measured at the last commit
       of `dove-25d-view` (named in `## Evidence`).
 - [ ] AC-12 (option): Where `view=flat` is set, the picture is the flat one of
-      `dove-25d-view` AC-07 regardless of the graphics quality.
+      `dove-25d-view` AC-05 regardless of the graphics quality.
 
 ## Technical notes
 
@@ -100,7 +94,6 @@ from the original sprites at runtime. `assets/**` is not touched.
 - Normals come from each sprite atlas at load time (height from alpha and luminance,
   Sobel), kept as a second texture per atlas; the sprite batch then binds colour and normal
   textures in pairs, so up to 8 atlases per draw call.
-- Extrusion stacks a few darker slices of the sprite behind its face along the depth axis.
 - The shell's settings and the export format: the new setting is one more field of the
   settings object; an unknown value reads as Auto (AC-06), so no migration step is needed.
 
@@ -112,14 +105,14 @@ from the original sprites at runtime. `assets/**` is not touched.
 | The shell's software detection gives no answer (no WebGL in the probe) | Auto reads as High; if WebGL2 is missing too, DOVE shows its note (`dove-threejs-renderer` AC-11) |
 | „Graphics" changes while the game is paused | The paused picture stays; the next drawn frame uses the new value |
 | A sprite with soft (semi-transparent) edges | Its shadow and slices follow its alpha; pixels with alpha 0 add nothing |
-| Reduced motion | Lighting and shadows stay; only the camera does not follow (`dove-25d-view` AC-05) |
+| Reduced motion | Lighting and shadows stay; the explosion lights fade instead of flashing |
 
 ## Assumptions
 
 | Assumption | Reason | Risk |
 | ---------- | ------ | ---- |
 | Normals from alpha and luminance read as relief on the original sprites | The sprites are pre-shaded pixel art; luminance roughly follows their painted shape | Odd relief on flat-coloured sprites; tunable strength |
-| 8 draw calls per drawn frame suffice and stay fluid on real GPUs | Field 2 (nine atlases, colour and normal textures in pairs), shadows 2, HUD 1, upscaling 1, two spare | Measured on devices only through `device-draw-time` |
+| 8 draw calls per drawn frame suffice and stay fluid on real GPUs | Field with sides 2 (nine atlases, colour and normal textures in pairs), shadows 2, HUD 1, upscaling 1, two spare | Measured on devices only through `device-draw-time` |
 
 ## Open questions
 
@@ -134,7 +127,7 @@ from the original sprites at runtime. `assets/**` is not touched.
 | AC-01 |      | open   |        |
 | AC-02 |      | open   |        |
 | AC-03 |      | open   |        |
-| AC-04 |      | open   |        |
+| AC-04 | —    | dropped |        |
 | AC-05 |      | open   |        |
 | AC-06 |      | open   |        |
 | AC-07 |      | open   |        |
@@ -148,3 +141,6 @@ from the original sprites at runtime. `assets/**` is not touched.
 
 - 2026-12-14: Light, shadow and extrusion as decided by the owner (design spec); the
   „Graphics" setting with Auto (owner), one optional `GameHost` field.
+- 2026-12-14 (revision): Follows the revised `dove-25d-view` (identical perspective, depth
+  from extruded sprites): extrusion moved there (AC-04 dropped), Low also switches the
+  extruded sides off (AC-05), reduced motion no longer refers to a following camera.

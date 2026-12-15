@@ -485,10 +485,13 @@ digits, punctuation, umlauts); sliced at runtime as sub-textures.
 ### Renderer three.js *(M9)*
 
 Decided by the owner on 2026-12-14: **three.js replaces PixiJS** in both games, and the
-games are shown as a **2.5D world** — depth layers with parallax, light and shadow,
-sprites extruded from the original bitmaps, a fixed, slightly tilted camera that follows
-the player by a few degrees (none with reduced motion). There are no 3D models; all depth
-is built from the original sprites at runtime, `assets/**` is unchanged.
+games are shown as a **2.5D world**. Revised the same day after the first prototype
+(a tilted, following camera „looks like looking at a wall at an angle"): **the perspective
+stays identical** — a straight, fixed camera shows the playfield exactly where the flat
+view shows it — and **the world gets depth**: the sprites of the playfield are extruded
+backwards from the original bitmaps, so their sides show away from the picture centre;
+background layers lie deeper; light and shadow come on top. There are no 3D models; all
+depth is built from the original sprites at runtime, `assets/**` is unchanged.
 
 - **What stays 1:1:** simulation, rules, assets, sounds, the bitmap-font rule for
   everything in the canvas. The simulation stays two-dimensional; collision, bounds and
@@ -499,8 +502,8 @@ is built from the original sprites at runtime, `assets/**` is unchanged.
   as a debug URL option (loaded on demand like the other debug tools) for the comparison
   with frames of the original (`original-reference-frames`) and for verification pins.
 - **Quality:** a setting „Graphics: Auto | Low | High"; Auto picks Low when the shell
-  detects software rendering. Low draws layers and parallax only, without shadows and
-  extrusion.
+  detects software rendering. Low draws the plain picture, without lighting, shadows and
+  extruded sides.
 - **Bundle:** three.js is loaded with a dynamic `import()` when a game boots, in two
   chunks under 120 KB gzip each (about 139 KB together). While PixiJS still ships for
   DoveZ, the total JS limit is 500 KB instead of 450 KB (owner, 2026-12-14);

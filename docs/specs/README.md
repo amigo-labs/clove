@@ -39,8 +39,8 @@ both games become 2.5D. Order is fixed; specs 3–5 are not written yet.
 | # | Spec | Size | What | Depends on | Blocked by |
 | - | ---- | ---- | ---- | ---------- | ---------- |
 | 1 | [`dove-threejs-renderer`](dove-threejs-renderer.md) | L | DOVE draws with three.js in a flat view; picture equal to today within a tolerance (the net) — **done** (see Done) | better after `render-checks-in-ci` | — |
-| 2 | [`dove-25d-view`](dove-25d-view.md) | L | DOVE in 2.5D: playfield plane, depth layers, parallax, following camera, flat camera as debug URL option | 1 | — |
-| 2b | [`dove-25d-lighting`](dove-25d-lighting.md) | L | DOVE in 2.5D: light, shadow, extruded sprites, „Graphics" quality setting (one optional `GameHost` field) | 2 | — |
+| 2 | [`dove-25d-view`](dove-25d-view.md) | L | DOVE in 2.5D with the perspective unchanged: extruded playfield sprites, background layers at depth, flat view as debug URL option | 1 | — |
+| 2b | [`dove-25d-lighting`](dove-25d-lighting.md) | L | DOVE in 2.5D: light, shadow, „Graphics" quality setting (one optional `GameHost` field; Low also drops the extruded sides) | 2 | — |
 | 3 | `dovez-threejs-renderer` *(not written)* | L | DoveZ draws with three.js in a flat view, same net as 1 (compositor, strip meshes, blur/lens targets, mosaic) | 1 | — |
 | 4 | `dovez-25d-view` *(not written)* | L | DoveZ in 2.5D, reusing what 2 and 2b build; its 5 parallax layers get real depth | 2b, 3 | — |
 | 5 | `remove-pixi` *(not written)* | S | PixiJS and `@clove/pixi-kit` leave the repository; the total JS limit goes back from 500 KB to 450 KB; `dispose-resource-check` counts three.js resources | 3 | — |

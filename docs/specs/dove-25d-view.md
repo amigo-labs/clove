@@ -7,50 +7,47 @@ games: [dove]
 milestone: M9
 ---
 
-# DOVE in 2.5D: depth, parallax and the following camera
+# DOVE in 2.5D: the same view, a world with depth
 
 ## Context
 
 The owner decided on 2026-12-14 that both games are shown as a 2.5D world and that this
 view is the only one for players (design spec, „Renderer three.js *(M9)*"). The first step
 of the migration, `dove-threejs-renderer`, made DOVE draw with three.js in a flat view whose
-picture equals the PixiJS one. This spec gives DOVE its depth: the playfield becomes a plane
-in space, the layers behind it lie deeper and move with parallax, and a slightly tilted
-camera follows the player. Light, shadow, extruded sprites and the „Graphics" quality
-setting follow in `dove-25d-lighting`, on top of this.
+picture equals the PixiJS one.
+
+A first prototype of this spec tilted the camera by 6° and let it follow the ship. The
+owner rejected it on 2026-12-14: it „looks like looking at a wall at an angle"; „the
+perspective should be identical, but the world should get depth". This revision follows
+that: the camera stays exactly where the flat view puts it, and depth comes from the world
+itself — the sprites of the playfield are extruded backwards, so that away from the centre
+of the picture their sides show, and the background layers lie deeper. Light, shadow and
+the „Graphics" quality setting follow in `dove-25d-lighting`, on top of this.
 
 The simulation stays two-dimensional. Collision, bounds and the pointer target are computed
-in playfield pixels; the view only changes where those pixels appear on screen.
+in playfield pixels, and because the playfield plane is drawn exactly as in the flat view,
+a pixel of the picture still is the playfield pixel under it.
 
 The flat view stays reachable for debugging only: the comparison with frames of the
-original (`original-reference-frames`) and verification pins need a picture whose pixels
-are playfield pixels.
+original (`original-reference-frames`) and verification pins need a picture without the
+extruded sides.
 
 ## Definitions
 
-- **Logical picture** — DOVE's 640 × 480 picture before the shell scales it; all positions
-  and sizes in this spec are in its pixels. The playfield is its top 640 × 410, the
-  original HUD its bottom 70 rows.
-- **Playfield plane** — the plane on which everything the simulation moves or collides
-  with is drawn: ship, flame, extras, landscape tiles and objects, meteors, enemies, boss
-  and its beams, shots of both sides, laser, options, beam, explosions, sparks, bands and
-  wind streaks, and the texts in the field.
+- **Logical picture** — DOVE's 640 × 480 picture before the shell scales it; positions and
+  sizes in this spec are in its pixels. The playfield is its top 640 × 410, the original HUD
+  its bottom 70 rows.
+- **Playfield sprites** — everything the simulation moves or collides with: ship, flame,
+  extras, landscape tiles and objects, meteors, enemies, boss and its beams, shots of both
+  sides, laser, options, beam, explosions, bands and wind streaks. Not included: the sparks
+  (particles) and the texts in the field.
 - **Background layers** — the background picture or the starfield (both star groups) and
-  the decoration sprites (`deco`); they lie behind the playfield plane, the farther the
-  slower they move.
-- **Flat view** — the orthographic view of `dove-threejs-renderer`: one playfield pixel is
-  one pixel of the logical picture.
-- **Rest pose** — the camera looks at the centre of the playfield from a point 6° below
-  the plane's normal (the top of the field recedes slightly), with a vertical field of view
-  of 30°, at the smallest distance at which the whole playfield fits into the playfield
-  rectangle of the logical picture in every pose the follow angles allow (rest pose and
-  each axis turned by up to ±3°).
-- **Follow angle** — per axis, 3° × the ship's offset from the playfield centre divided by
-  half the playfield's extent on that axis, clamped to ±3°. On top of the rest pose the
-  camera orbits the playfield centre, still looking at it: the horizontal angle about the
-  vertical axis, moving the camera towards the ship's side (ship right → camera right), the
-  vertical angle about the horizontal axis, moving it towards the ship's side (ship low →
-  camera lower).
+  the decoration sprites (`deco`).
+- **Flat view** — the orthographic view of `dove-threejs-renderer`.
+- **Extruded sides** — copies of a playfield sprite's silhouette behind its face, 8 of
+  them, 4 playfield pixels apart (32 deep), darker the deeper (85 % down to 40 % of the
+  sprite's colour); seen through the camera of the flat view's framing (vertical field of
+  view 30°), they show beside the face on the side towards the picture centre.
 - **Reference commit** — the last commit of `dove-threejs-renderer`, named by its hash in
   `## Evidence`; its `frames --save` pictures are the flat reference.
 
@@ -58,16 +55,16 @@ are playfield pixels.
 
 ### In scope
 
-- The perspective view of DOVE's levels: playfield plane, background layers at depth,
-  parallax, rest pose, following camera, original HUD drawn flat below the field.
+- The 2.5D view of DOVE's levels: playfield sprites with extruded sides, background layers
+  at depth, sparks and field texts flat on the playfield plane, original HUD flat below.
 - The flat view as a debug URL option `view=flat`.
-- Pointer input that still points at the playfield pixel under the cursor.
 - `frames` and pins in both views.
 
 ### Out of scope
 
-- Light, shadow, extruded sprites and the „Graphics" setting — because they are
-  `dove-25d-lighting`.
+- Light, shadow and the „Graphics" setting — because they are `dove-25d-lighting`.
+- A tilted or following camera — because the owner rejected it („the perspective should be
+  identical").
 - DoveZ — because it is `dovez-threejs-renderer` and `dovez-25d-view`.
 - A player setting for the flat view — because the owner decided 2.5D is the only view for
   players.
@@ -76,71 +73,66 @@ are playfield pixels.
 
 ## Acceptance criteria
 
-- [ ] AC-01 (always): DOVE draws its levels in perspective with the background layers
-      behind the playfield plane: when the camera turns from the rest pose to the follow
-      angles of a ship at a playfield corner, the point of a background layer behind the
-      playfield centre moves in the logical picture by at least 2 pixels more or less than
-      the playfield centre itself does (parallax).
-- [ ] AC-02 (always): In every camera pose the rest pose and the follow angles allow, the
-      four corners of the playfield plane lie inside the playfield rectangle of the logical
-      picture, and the playfield plane spans at least 90 % of its width.
-- [ ] AC-03 (state): While the ship stays at one position, the camera settles on the rest
-      pose turned by that position's follow angles: within 0.5 s it covers at least 90 % of
-      the way, and it never turns by more than 3° per axis from the rest pose.
-- [ ] AC-04 (state): While there is no ship to follow (dead, before respawn) the camera
-      settles on the rest pose the same way; while the level is paused or an HTML screen
-      covers it, the picture stands still.
-- [ ] AC-05 (state): While reduced motion is on (shell setting „Motion" or the system's
-      wish), the camera stays in the rest pose for every ship position, also when the
-      setting changes during a level (it then settles as in AC-03).
-- [ ] AC-06 (event): When the player points at a position of the logical picture where
-      the playfield plane is drawn, then the pointer target the game receives is the
-      playfield position drawn there, within 1 playfield pixel; at any other position the
-      target is that ray's point on the playfield plane, clamped to the playfield as today.
-- [ ] AC-07 (option, local: pinned Chromium): Where the URL option `view=flat` is set,
-      DOVE draws the flat view: the `frames --save` pictures of the DOVE scenes run with
+- [ ] AC-01 (always): Every point of the playfield plane is drawn at the same position of
+      the logical picture as in the flat view (within 0.01 pixel), and so is every point of
+      the background layers; so the fronts of the playfield sprites, the stars and the
+      background picture stand exactly where the flat view draws them.
+- [ ] AC-02 (always): Every playfield sprite has extruded sides as defined: a point 32
+      playfield pixels behind a sprite at the left or right edge of the playfield is drawn
+      at least 5 pixels nearer the picture centre than the sprite's face, and the sides are
+      drawn behind all faces of the playfield plane.
+- [ ] AC-03 (always): Sparks and the texts in the field have no extruded sides.
+- [ ] AC-04 (event): When the player points at a position of the logical picture, then the
+      pointer target the game receives is the same as in the flat view.
+- [ ] AC-05 (option, local: pinned Chromium): Where the URL option `view=flat` is set, DOVE
+      draws the flat view: the `frames --save` pictures of the DOVE scenes run with
       `view=flat` differ from those of the reference commit in at most 0.5 % of the pixels
       by more than 8/255.
-- [ ] AC-08 (always, local: pinned Chromium): Without `view=flat`, every DOVE scene of
-      `frames` differs from the same scene with `view=flat` in more than 5 % of the pixels.
-- [ ] AC-09 (always): The original HUD (setting „HUD: original") is drawn flat at its place
-      in the logical picture, rows 410–479, identical to the flat view's HUD.
-- [ ] AC-10 (always): DOVE's golden replays and their hashes are unchanged.
-- [ ] AC-11 (always): The built site passes `bun run budget` with the limits in force when
+- [ ] AC-06 (always, local: pinned Chromium): Without `view=flat`, every DOVE scene of
+      `frames` differs from the same scene with `view=flat` in at least 1 % of the pixels
+      (the extruded sides are visible).
+- [ ] AC-07 (always, local: pinned Chromium): The original HUD (setting „HUD: original") is
+      the same in both views: in the `frames` scene with the original HUD, the bottom 14 %
+      of the picture differs between the views in at most 0.5 % of its pixels.
+- [ ] AC-08 (always): DOVE's golden replays and their hashes are unchanged.
+- [ ] AC-09 (always): The built site passes `bun run budget` with the limits in force when
       this spec is built (120 KB gzip per file, 500 KB gzip in total).
+- [ ] AC-10 (always, local: pinned Chromium): In every DOVE scene of `bun run perf:render`
+      at the default resolution, the draw calls per drawn frame are at most one more than
+      in the flat view.
+- ~~AC-11 (always): budget~~ dropped: the revision reordered the criteria; the budget is
+  AC-09 now.
 
 ## Technical notes
 
-- The camera pose and the projection are pure functions of ship position, settings and
-  elapsed ticks in `@clove/three-kit` (or DOVE's renderer), so that unit tests check AC-01
-  to AC-06 without a browser. Easing runs per tick, like everything that moves.
-- The pointer target is computed by casting the pointer's ray onto the playfield plane.
-- The background layers are scaled with their depth so that they still cover the
-  playfield rectangle in every camera pose; the horizontally wrapping background picture
-  repeats as today.
+- The camera is a perspective camera straight in front of the playfield centre, at the
+  distance at which the playfield plane exactly fills the playfield rectangle (vertical
+  field of view 30°), with a view offset so that the playfield fills the top 410 rows of the
+  480-row picture. Background layers at depth z are scaled by (d − z) / d about the
+  playfield centre, d being that distance, so that they appear unchanged.
+- The sprite batch takes a depth, a scale and a brightness per layer; the extruded sides are
+  the playfield layers added again behind the plane.
 - `frames` gets the 2.5D pictures under the existing scene names and the flat ones as
   additional scenes `dove-…-flat` (`view=flat`), so both are guarded.
-- The bitmap-font rule holds: texts in the field are sprites on the playfield plane, the
-  original HUD uses the bitmap font as before.
+- The bitmap-font rule holds: field texts and the original HUD use the bitmap font as before.
 
 ## Edge cases
 
 | Scenario | Expected behavior |
 | -------- | ----------------- |
-| The ship dies and respawns at the left edge | The camera eases back to the rest pose and then towards the new position (AC-03, AC-04); it never jumps |
-| The player changes „Motion" in a level | The camera eases to the rest pose and stays there (AC-05) |
-| `hudMode = modern` cuts the view to the playfield (`setView`) | Nothing changes for the field: the perspective is computed for the playfield rectangle anyway |
-| The canvas is resized, rotated or the scale mode changes in a level | The logical picture is the same; only the shell's scaling changes, as today |
-| Resolution `original` or `xbr` | The perspective picture is drawn at 640 × 480 and upscaled as today; `hd` draws it at the canvas resolution |
-| The pointer is over the HUD rows or outside the playfield | The target is clamped to the playfield as today |
+| A sprite in the exact centre of the picture | No side shows (the sides lie straight behind the face) |
+| Two sprites overlap | Both faces are drawn over all sides; faces keep the flat view's order |
+| The level shakes (big kill) | The playfield sprites, their sides and the background layers shake together, as the whole field does today |
+| `hudMode = modern` cuts the view to the playfield (`setView`) | Sides that reach below row 410 are cut with the field, as everything else |
+| Resolution `original` or `xbr` | The 2.5D picture is drawn at 640 × 480 and upscaled as today; `hd` draws it at the canvas resolution |
 | A pin is taken without `view=flat` | Its picture is the 2.5D one; its positions are playfield positions as before |
-| The level shakes (big kill) | Playfield plane and background layers shake together, as the whole field does today; the camera itself does not shake |
+| Reduced motion | Nothing changes: the view does not move in 2.5D either |
 
 ## Assumptions
 
 | Assumption | Reason | Risk |
 | ---------- | ------ | ---- |
-| 6° rest tilt and 3° follow read as depth without hurting readability | The owner asked for a fixed, slightly tilted camera that follows by „a few degrees" | If it reads too weak or too strong, the numbers change in a revision |
+| 32 pixels of depth and a 30° field of view give visible but not dominant sides (about 7 pixels at the field edge, none in the centre) | Prototype pictures of 2026-12-14, shown to the owner | If the sides read too strong or too weak, the numbers change in a revision |
 | Resolution `original` keeps its meaning in 2.5D (draw at 640 × 480, upscale) | It is the setting for the pixel look; the owner kept the resolution setting | — |
 
 ## Open questions
@@ -163,11 +155,15 @@ Reference commit: —
 | AC-08 |      | open   |        |
 | AC-09 |      | open   |        |
 | AC-10 |      | open   |        |
-| AC-11 |      | open   |        |
+| AC-11 | —    | dropped |        |
 
 ## Decisions
 
 - 2026-12-14: 2.5D is the only view for players; the flat view is a debug URL option
   (owner, design spec).
-- 2026-12-14: The „Graphics" quality setting moves to `dove-25d-lighting`, because in this
-  spec it would have nothing to switch.
+- 2026-12-14 (revision): The tilted, following camera of the first version is dropped; the
+  perspective stays identical and the depth comes from extruded sprites and deeper
+  background layers (owner, after the first prototype pictures). AC-01 to AC-10 were
+  rewritten in place (none was built before), AC-11 dropped.
+- 2026-12-14: The „Graphics" quality setting lives in `dove-25d-lighting`; Low there also
+  switches the extruded sides off.
