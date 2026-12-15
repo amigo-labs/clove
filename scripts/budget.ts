@@ -1,12 +1,12 @@
 /**
  * Größenbudget der gebauten Site (`bun run build` vorher): Der Code (JS, gzip) bleibt
- * unter 500 KB, `index.html` unter 20 KB, jedes einzelne Bundle unter 120 KB. Die Spiel-
+ * unter 450 KB, `index.html` unter 20 KB, jedes einzelne Bundle unter 120 KB. Die Spiel-
  * assets (~150 MB) zählen nicht: sie laden je Level bzw. beim Offline-Installieren.
- * Gesamtgrenze vorübergehend 500 statt 450 KB, solange Pixi (DoveZ) und three.js (DOVE)
- * nebeneinander ausgeliefert werden (Design-Spec „Renderer three.js“); `remove-pixi`
- * senkt sie wieder.
+ * Kein Bundle enthält PixiJS (`remove-pixi`): beide Spiele zeichnen mit three.js.
  */
-const TOTAL_KB = 500;
+const TOTAL_KB = 450;
+/** Spuren von PixiJS im gebauten Code (Paketname, Versionsbanner). */
+const PIXI = /pixi\.js|PixiJS|@pixi\//;
 import { gzipSync } from "node:zlib";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -20,6 +20,8 @@ let total = 0;
 for (const f of assets) {
   const gz = gzipSync(readFileSync(join(DIST, "assets", f))).length;
   total += gz;
+  if (PIXI.test(readFileSync(join(DIST, "assets", f), "utf8")))
+    failures.push(`${f}: enthält PixiJS`);
   if (gz > 120 * KB) failures.push(`${f}: ${(gz / KB).toFixed(1)} KB gzip (Grenze 120 KB)`);
 }
 const html = statSync(join(DIST, "index.html")).size;

@@ -143,3 +143,40 @@ describe.each(["game-dove", "game-dovez"])("%s ohne Pixi", (pkgName) => {
     expect(names).toContain("@clove/three-kit");
   });
 });
+
+/**
+ * PixiJS hat das Repository verlassen (`docs/specs/remove-pixi.md`): kein Paket nennt es,
+ * das Lockfile enthält es nicht, `packages/pixi-kit` gibt es nicht mehr.
+ */
+describe("ohne PixiJS im Repository", () => {
+  const PIXI_NAME = /^(?:pixi\.js|@pixi\/.*|@clove\/pixi-kit)$/;
+
+  test("kein package.json nennt PixiJS", async () => {
+    const found: string[] = [];
+    for await (const file of new Glob("{package.json,packages/*/package.json}").scan(ROOT)) {
+      const pkg = (await Bun.file(join(ROOT, file)).json()) as Record<string, unknown>;
+      for (const field of ["dependencies", "devDependencies", "peerDependencies"]) {
+        const deps = (pkg[field] ?? {}) as Record<string, string>;
+        for (const name of Object.keys(deps))
+          if (PIXI_NAME.test(name)) found.push(`${file}: ${name}`);
+      }
+    }
+    expect(found).toEqual([]);
+  });
+
+  test("das Lockfile enthält kein PixiJS, packages/pixi-kit gibt es nicht", async () => {
+    const lock = await Bun.file(join(ROOT, "bun.lock")).text();
+    expect(lock.match(/"(?:pixi\.js|@pixi\/[^"]+|@clove\/pixi-kit)"/g) ?? []).toEqual([]);
+    expect(await Bun.file(join(ROOT, "packages/pixi-kit/package.json")).exists()).toBe(false);
+  });
+
+  test("kein Modul unter packages, scripts oder tests importiert PixiJS", async () => {
+    const found: string[] = [];
+    const pattern = "{packages/*/src,packages/*/test,packages/*/scripts,scripts}/**/*.ts";
+    for await (const file of new Glob(pattern).scan(ROOT)) {
+      const source = await Bun.file(join(ROOT, file)).text();
+      if (/\bfrom\s+["'](?:pixi\.js|@pixi\/|@clove\/pixi-kit)/.test(source)) found.push(file);
+    }
+    expect(found).toEqual([]);
+  });
+});
