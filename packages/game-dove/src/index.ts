@@ -70,6 +70,11 @@ function parseDebug(o: Options): DebugStart | undefined {
   };
 }
 
+/** Normalen der Bilder: die Gegner-Atlanten `image/feinde<n>` aufgeblasen, sonst Relief. */
+export function enemyNormals(id: string): "relief" | "inflated" {
+  return id.startsWith("image/feinde") ? "inflated" : "relief";
+}
+
 /**
  * Ohne WebGL2: ein Hinweis statt des Spiels, danach zurück zum Launcher. Die Instanz
  * hat nichts zu zeigen und nichts freizugeben.
@@ -127,7 +132,8 @@ const dove: GameModule = {
       if (!(e instanceof WebGL2Unavailable)) throw e;
       return withoutGraphics(host);
     }
-    const textures = new TextureRegistry(host.assets, screen.renderer);
+    // 2,5D-Licht: Gegner und Bosse (die Gegner-Atlanten) als aufgeblasene Körper
+    const textures = new TextureRegistry(host.assets, screen.renderer, enemyNormals);
     const field = new SpriteBatch(SCREEN_WIDTH, SCREEN_HEIGHT, textures.white.texture);
     const hud = new SpriteBatch(SCREEN_WIDTH, SCREEN_HEIGHT, textures.white.texture);
     // 2,5D (Vorgabe) oder flach (`view=flat`, Debug): das Spielfeld als Ebene im Raum

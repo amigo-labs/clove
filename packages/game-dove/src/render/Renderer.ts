@@ -67,6 +67,8 @@ const DEPTH: Partial<Record<LayerName, number>> = {
 const BORDERS: readonly LayerName[] = ["objects", "tiles"];
 /** 2,5D-Licht: als Kugeln beleuchtet — Schüsse beider Seiten und die Extras. */
 const SPHERES: readonly LayerName[] = ["shots", "eshots", "extras"];
+/** 2,5D-Licht: als Körper beleuchtet (`dove-inflated-enemies`) — Gegner und Bosse. */
+const BODIES: readonly LayerName[] = ["enemies", "boss"];
 
 /** Die hinteren Ebenen, die tiefste zuerst gezeichnet. */
 const BACK_LAYERS = (Object.keys(DEPTH) as LayerName[]).toSorted((p, q) => DEPTH[p]! - DEPTH[q]!);
@@ -149,6 +151,8 @@ export class Renderer {
     this.layers.set("texts", this.texts);
     // 2,5D-Licht: Schüsse und Extras als Kugeln
     for (const name of SPHERES) this.layer(name).shape = "sphere";
+    // aufgeblasene Gegner und Bosse: als Körper mit kräftigerem Licht und Glanz
+    for (const name of BODIES) this.layer(name).shape = "body";
   }
 
   /** Alle Bild-IDs, die dieser Renderer braucht. */
