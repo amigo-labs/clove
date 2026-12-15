@@ -160,11 +160,11 @@ Reference commit: `d324c23` (its pictures: `frames --save` of the identical DOVE
 | AC    | Test | Status | Commit |
 | ----- | ---- | ------ | ------ |
 | AC-01 | `packages/three-kit/test/depth.test.ts` „jeder Punkt der Spielfeldebene liegt auf demselben Bildpunkt wie flach“, „hintere Ebenen erscheinen … unverändert“ (red before: the old camera API) | built  |        |
-| AC-02 |      | open   |        |
-| AC-03 |      | open   |        |
-| AC-04 | follows from AC-01 (the plane is drawn as in the flat view); `GameScreen` hands `host.pointer` to the input unchanged, as before | built  |        |
+| AC-02 | `packages/three-kit/test/depth.test.ts` „dahinter liegende Punkte rücken zur Bildmitte“; `packages/game-dove/test/view25d.test.ts` „Seiten haben nur die Begrenzungen: Landschaftsobjekte und Wände“ (8 layers each), „8 Schichten je Sprite-Ebene, hinten zuerst und dunkler …“ | built  |        |
+| AC-03 | `view25d.test.ts` „Seiten haben nur die Begrenzungen …“ (exactly the two border layers get sides; ship, enemies, shots, extras, sparks, texts stay flat) | built  |        |
+| AC-04 | `view25d.test.ts` „das Ziel ist der Spielfeldpunkt unter dem Zeiger, wie in der flachen Ansicht“ (through `DoveInput`, back through `PlayfieldView.toPicture`, < 0.01 px) | built  |        |
 | AC-05 | `frames --only=dove- --save` now vs. the reference pictures, `frames-compare.ts --suffix=-flat`: all 9 scenes 0.000 % | built  |        |
-| AC-06 |      | open   |        |
+| AC-06 | `frames-compare.ts` 2.5D (Graphics High) vs. `-flat` per scene: 14.1 % (dove-11) to 20.4 % (dove-1-hd) — sides of the borders plus the lighting of `dove-25d-lighting` | built  |        |
 | AC-07 | `frames-compare.ts --only=dove-1-hud --suffix=-flat --bottom=0.14`: 0.000 % | built  |        |
 | AC-08 | `bun test packages/game-dove` (golden replays), 488 pass; nothing under `test/replays/` changed | built  |        |
 | AC-09 | `bun run build && bun run budget`: 484.7 KB gzip, every file under 120 KB | built  |        |
@@ -182,6 +182,9 @@ Reference commit: `d324c23` (its pictures: `frames --save` of the identical DOVE
 - 2026-12-15 (build): `frames.json` holds the 2.5D pictures under the scene names and the
   flat ones as `…-flat`; the browser scripts got `FRAMES_PORT` so that a second worktree
   can run them side by side.
+- 2026-12-15 (build): `pin:drive reshoot` kept `view=flat` only for pins started with the
+  URL option `level`; `reshotOf` now lives in `packages/shell/scripts/pinShot.ts` and keeps
+  the view for menu-started pins too (`packages/shell/test/pin.test.ts`, red before the fix).
 - 2026-12-15 (build): The DOVE pointer needs no mapping: AC-01 makes every pixel of the
   picture show the playfield pixel under it, as in the flat view.
 - 2026-12-14: The „Graphics" quality setting lives in `dove-25d-lighting`; Low there also

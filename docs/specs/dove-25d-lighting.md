@@ -137,19 +137,19 @@ from the original sprites at runtime. `assets/**` is not touched.
 
 | AC    | Test | Status | Commit |
 | ----- | ---- | ------ | ------ |
-| AC-01 |      | open   |        |
-| AC-02 |      | open   |        |
-| AC-03 |      | open   |        |
+| AC-01 | `packages/three-kit/test/lighting.test.ts` „eine zum Schlüssellicht (oben links) geneigte Kante wird heller, die abgewandte dunkler“, „eine flache Fläche bleibt … unverändert“; normals: `normals.test.ts` | built  |        |
+| AC-02 | `lighting.test.ts` „eine Explosion hellt im Umkreis auf, je näher desto mehr, außerhalb nicht“, „Licht verdoppelt höchstens“; `packages/game-dove/test/view25d.test.ts` „Punktlichter: die neuesten Explosionen zuerst, abklingend, der Rest aus“ | built  |        |
+| AC-03 | `view25d.test.ts` „Hoch: Schatten als schwarze, halbdurchsichtige Silhouetten hinter den Seiten“ (z −40, drawn before the sides and faces) | built  |        |
 | AC-04 | —    | dropped |        |
-| AC-05 |      | open   |        |
-| AC-06 |      | open   |        |
-| AC-07 |      | open   |        |
-| AC-08 |      | open   |        |
-| AC-09 |      | open   |        |
-| AC-10 |      | open   |        |
-| AC-11 |      | open   |        |
-| AC-12 |      | open   |        |
-| AC-13 |      | open   |        |
+| AC-05 | `view25d.test.ts` „Niedrig: ohne Schatten und Seiten, wie flach“; `frames` scene `dove-1-low` vs. `dove-1-flat`: 0.000 % | built  |        |
+| AC-06 | `packages/shell/test/shell.test.ts` „Grafik: Vorgabe Auto, unbekannte Werte lesen sich als Auto“, „Grafik: Beschriftungen in allen Sprachen der Shell“; field in `pages/forms.ts`, stored with the settings | built  |        |
+| AC-07 | `packages/game-dove/test/quality.test.ts` „jede Abfrage liest die Einstellung neu (Wechsel im laufenden Level)“; `index.ts` calls `frameQuality` for every drawn frame | built  |        |
+| AC-08 | `shell.test.ts` „Grafik: Auto wird ohne Grafikkarte niedrig, sonst und ohne Erkennung hoch“; `frames` scene `dove-1-auto` (SwiftShader) vs. `dove-1-flat`: 0.000 % | built  |        |
+| AC-09 | `bun test packages/game-dove` (golden replays): pass; nothing under `test/replays/` changed | built  |        |
+| AC-10 | `bun run build && bun run budget`: green | built  |        |
+| AC-11 | `perf:render --only=dove-` (Graphics High): draws per drawn frame 2 / 2 / 2 | built  |        |
+| AC-12 | `frames` `-flat` scenes now run with Graphics High: 0.000 % against the reference pictures of `dove-threejs-renderer` | built  |        |
+| AC-13 | `lighting.test.ts` „die Kugelnormale …“, „oben links (zum Licht) heller als unten rechts, mit Glanzpunkt“; `view25d.test.ts` „Schüsse beider Seiten und Extras sind Kugeln, sonst Relief“ | built  |        |
 
 ## Decisions
 
