@@ -25,29 +25,15 @@ import {
   type PinUpload,
 } from "../src/debug/pinTypes";
 import { PIN_DIR, readPin, writePin } from "./pinStore";
+import { reshotOf, type Shot } from "./pinShot";
 import { launchBrowser, spawnPreview, waitForPreview } from "./preview";
 
 const PORT = 4178;
 const ORIGIN = `http://localhost:${PORT}`;
-/** Vorlauf in Ticks, wenn ein Pin ohne URL-Option `level` entstand (Start über das Menü). */
-const LEAD = 600;
 
 const [command, ...rest] = process.argv.slice(2);
 const arg = (name: string) => rest.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 const positional = rest.find((a) => !a.startsWith("--"));
-
-interface Shot {
-  /** Hash-Route mit Optionen, z. B. `#/dove?level=1&seed=1&from=2100`. */
-  readonly url: string;
-  readonly tick: number;
-  readonly x: number;
-  readonly y: number;
-  readonly note: string;
-  readonly settings: Readonly<Record<string, string | boolean>>;
-  readonly viewport: { readonly width: number; readonly height: number };
-  readonly parentId?: string;
-  readonly reproduction?: "exact" | "approximate";
-}
 
 /** Anzeigebilder im Takt `ms` (unter der Uhr von Playwright, die sonst alle 16 ms zeichnet). */
 function frameEvery(ms: number): void {
@@ -133,40 +119,6 @@ async function pixelDiff(a: string, b: Buffer): Promise<number | null> {
 }
 
 /** Der Auftrag, der einen Pin nachstellt: seine URL-Optionen, sonst Level, Saat und Vorlauf. */
-function reshotOf(pin: Pin, note: string | undefined): Shot {
-  if (pin.level === null || pin.tick === null) {
-    throw new Error(`Pin ${pin.id} wurde außerhalb eines Levels gesetzt; nichts nachzustellen`);
-  }
-  const fromUrl = pin.options["level"] !== undefined;
-  const options: Record<string, string> = fromUrl
-    ? { ...pin.options }
-    : {
-        level: pin.level,
-        from: String(Math.max(0, pin.tick - LEAD)),
-        invincible: "1",
-        ...(pin.seed !== null ? { seed: String(pin.seed) } : {}),
-      };
-  delete options["nosound"];
-  return {
-    url: `#/${pin.game}?${new URLSearchParams(options).toString()}`,
-    tick: pin.tick,
-    x: pin.position.x,
-    y: pin.position.y,
-    note: note ?? `Reshoot of ${pin.id}: ${pin.note}`,
-    settings: {
-      hud: pin.display.hud,
-      scale: pin.display.scale,
-      resolution: pin.display.resolution,
-      scanlines: pin.display.scanlines,
-      motion: pin.display.motion,
-      autofire: pin.input.autofire,
-      pointer: pin.input.pointer,
-    },
-    viewport: pin.display.viewport,
-    parentId: pin.id,
-    reproduction: pin.reproduction,
-  };
-}
 
 /** Die Objekte in der Nähe als vergleichbarer Text. */
 function names(p: Pin): string {
@@ -197,6 +149,20 @@ function report(dir: string, pin: Pin): void {
   console.log(`  ${dir}`);
   if (pin.comparison)
     console.log(`  Vergleich mit ${pin.comparison.parentId}: ${JSON.stringify(pin.comparison)}`);
+}
+
+/**
+ * Das Pin-Bild (aus dem Canvas selbst gelesen, nicht per Screenshot) hat mehr als eine
+ * Farbe — ein WebGL-Canvas ohne erhaltenen Zeichenpuffer läse sich leer.
+ */
+async function pinPictureColourful(pin: Pin): Promise<boolean> {
+  const { data, info } = await sharp(join(PIN_DIR, pin.id, "view.png"))
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  for (let i = info.channels; i < data.length; i += info.channels) {
+    for (let k = 0; k < 3; k++) if (data[i + k] !== data[k]) return true;
+  }
+  return false;
 }
 
 async function run(shot: Shot, parent?: Pin): Promise<Pin> {
@@ -340,6 +306,7 @@ try {
       if (c?.pixelsDiffering !== 0)
         failures.push(`${shot.url}: Bild weicht ab (${c?.pixelsDiffering})`);
       if (first.nearby.length === 0) failures.push(`${shot.url}: keine Objekte in der Nähe`);
+      if (!(await pinPictureColourful(first))) failures.push(`${shot.url}: Pin-Bild ist leer`);
     }
     failures.push(...(await humanPath()));
     if (failures.length > 0) {

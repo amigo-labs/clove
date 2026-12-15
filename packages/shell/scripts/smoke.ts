@@ -9,10 +9,16 @@
  * 2. Launcher (Pfeiltasten, Tastenübersicht der gewählten Karte) und
  *    Einstellungen (Sprachwechsel, Tastenbelegung) funktionieren,
  * 3. nach „Spieldaten installieren“ startet DOVE bei beendetem Server
- *    vollständig aus dem Service-Worker-Cache.
+ *    vollständig aus dem Service-Worker-Cache,
+ * 4. Beide Spiele auf three.js (`docs/specs/dove-threejs-renderer.md`,
+ *    `dovez-threejs-renderer.md`): der Launcher lädt three.js nicht mit, jedes Spiel gibt
+ *    beim Verlassen seinen WebGL-Kontext frei und startet danach wieder, ohne WebGL2
+ *    erscheint ein Hinweis in der Sprache des Spiels statt des Spiels,
+ * 5. 2,5D-Licht (`docs/specs/dove-25d-lighting.md`): der echte beleuchtete Shader zeichnet
+ *    jede Form so hell, wie `shapeFactor` es rechnet (Szene `three-kit/scripts/lightScene.ts`).
  * Aufruf: `bun run smoke` (baut vorher mit Vite).
  */
-import type { Browser, Page } from "playwright-core";
+import type { Browser, Page, Response } from "playwright-core";
 import sharp from "sharp";
 import { launchBrowser, spawnPreview, waitForPreview } from "./preview";
 
@@ -32,6 +38,40 @@ async function litShare(png: Buffer, x: number, y: number, w: number, h: number)
   }
   return lit / (w * h);
 }
+
+/** Mehr als eine Farbe im Bild? */
+async function colourful(png: Buffer): Promise<boolean> {
+  const { data, info } = await sharp(png).raw().toBuffer({ resolveWithObject: true });
+  for (let i = info.channels; i < data.length; i += info.channels) {
+    for (let k = 0; k < 3; k++) if (data[i + k] !== data[k]) return true;
+  }
+  return false;
+}
+
+/**
+ * Das Level ist zu sehen (Definition der Spec): zwei Bilder des Canvas im Abstand
+ * von 500 ms, jedes mit mehr als einer Farbe und voneinander verschieden — das Level
+ * scrollt und feuert von selbst. Versucht es bis zu `timeout` ms lang.
+ */
+async function levelShown(page: Page, timeout = 15_000): Promise<boolean> {
+  const shot = async () => {
+    const box = await page.locator("canvas").boundingBox();
+    return box ? page.screenshot({ clip: box }) : undefined;
+  };
+  const end = Date.now() + timeout;
+  while (Date.now() < end) {
+    const a = await shot();
+    await page.waitForTimeout(500);
+    const b = await shot();
+    if (a && b && Buffer.compare(a, b) !== 0 && (await colourful(a)) && (await colourful(b)))
+      return true;
+  }
+  return false;
+}
+
+const DOVE_LEVEL = "#/dove?level=1&seed=1&invincible=1&from=2100";
+/** Das Level der DoveZ-Spec (`dovez-threejs-renderer`, „Level is shown“). */
+const DOVEZ_LEVEL = "#/dovez?level=level1-1_skyfight&invincible=1&from=300";
 
 const failures: string[] = [];
 
@@ -172,7 +212,7 @@ async function checkWasd(page: Page, label: string): Promise<void> {
 
 /** DOVE Level 1 ab Tick 2100 direkt starten und prüfen, dass HUD und Spielfeld rendern. */
 async function playDove(page: Page, label: string): Promise<void> {
-  await page.goto(`${ORIGIN}/#/dove?level=1&seed=1&invincible=1&from=2100`);
+  await page.goto(`${ORIGIN}/${DOVE_LEVEL}`);
   await page.waitForSelector("body[data-game]", { timeout: 30_000 });
   const state = await page.getAttribute("body", "data-game");
   if (state !== "dove") {
@@ -191,6 +231,7 @@ async function playDove(page: Page, label: string): Promise<void> {
   console.log(`${label}: HUD „${hud}“, Spielfeld ${(field * 100).toFixed(1)} % hell`);
   if (!hud?.match(/\d/)) failures.push(`${label}: HTML-HUD fehlt`);
   if (field < 0.05) failures.push(`${label}: Spielfeld leer (${(field * 100).toFixed(1)} %)`);
+  if (!(await levelShown(page))) failures.push(`${label}: Level nicht zu sehen`);
   await checkPauseControls(page, label);
 }
 
@@ -207,6 +248,195 @@ async function playDoveOriginalHud(page: Page, label: string): Promise<void> {
   console.log(`${label}: Original-HUD ${(hud * 100).toFixed(1)} % hell`);
   if (hud < 0.9)
     failures.push(`${label}: Original-HUD nicht gerendert (${(hud * 100).toFixed(1)} %)`);
+}
+
+/**
+ * Ein Spiel verlassen gibt den WebGL-Kontext frei (der alte Canvas meldet ihn verloren),
+ * und das Spiel startet danach fünfmal hintereinander wieder bis ins Level `level`.
+ */
+async function checkLeaveAndReturn(
+  page: Page,
+  label: string,
+  game: "dove" | "dovez",
+  level: string,
+): Promise<void> {
+  type Kept = { kept?: HTMLCanvasElement | null };
+  await page.goto(`${ORIGIN}/${level}`);
+  await page.waitForSelector(`body[data-game=${game}]`, { timeout: 30_000 });
+  if (!(await levelShown(page))) failures.push(`${label}: Level nicht zu sehen`);
+  for (let round = 1; round <= 5; round++) {
+    await page.evaluate(() => {
+      (window as Kept).kept = document.querySelector("canvas");
+      location.hash = "#/";
+    });
+    await page.waitForSelector(card(game), { timeout: 10_000 });
+    const lost = await page.evaluate(() => {
+      const gl = (window as Kept).kept?.getContext("webgl2") as WebGL2RenderingContext | null;
+      return gl?.isContextLost() ?? false;
+    });
+    if (!lost) failures.push(`${label} ${round}: WebGL-Kontext nach dem Verlassen nicht frei`);
+    await page.evaluate((hash) => (location.hash = hash), level);
+    await page.waitForSelector(`body[data-game=${game}]`, { timeout: 30_000 });
+    if (!(await levelShown(page))) failures.push(`${label} ${round}: Level nicht zu sehen`);
+  }
+  console.log(`${label}: fünfmal verlassen und wieder geöffnet`);
+}
+
+/**
+ * Ohne WebGL2: das Spiel zeigt einen Hinweis statt des Spiels, der `expect` enthält (die
+ * Sprache des Spiels), jede Taste führt zum Launcher.
+ */
+async function checkWithoutWebgl2(
+  page: Page,
+  label: string,
+  game: "dove" | "dovez",
+  url: string,
+  expect: string,
+): Promise<void> {
+  await page.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (
+      this: HTMLCanvasElement,
+      type: string,
+      ...rest: unknown[]
+    ) {
+      return type === "webgl2"
+        ? null
+        : (original as (...a: unknown[]) => unknown).call(this, type, ...rest);
+    } as typeof original;
+  });
+  await page.goto(`${ORIGIN}/${url}`);
+  const notice = await page
+    // der Ladebildschirm der Shell ist ebenfalls ein Hinweis: auf den Text warten
+    .waitForSelector(".ui-screen[data-kind=notice]:has-text('WebGL 2')", { timeout: 30_000 })
+    .catch(() => null);
+  const text = (await notice?.textContent()) ?? "";
+  console.log(`${label}: „${text.slice(0, 60)}…“`);
+  if (!text.includes("WebGL 2") || !text.includes(expect))
+    failures.push(`${label}: kein Hinweis auf WebGL 2 mit „${expect}“ (${text})`);
+  await page.keyboard.press("Enter");
+  const back = await page.waitForSelector(card(game), { timeout: 10_000 }).catch(() => null);
+  if (!back) failures.push(`${label}: nicht zurück im Launcher`);
+}
+
+/**
+ * Mosaik-Kachel aus dem Canvas (`dovez-threejs-renderer` AC-10): Die Pause im Level legt
+ * eine Momentaufnahme des Spielbilds als Kachel ab (`loading/<n>`); sie ist ein Bild mit
+ * mehr als einer Farbe und nicht fast schwarz.
+ */
+async function checkDoveZMosaic(page: Page, label: string): Promise<void> {
+  await page.goto(`${ORIGIN}/${DOVEZ_LEVEL}`);
+  await page.waitForSelector("body[data-game=dovez]", { timeout: 30_000 });
+  if (!(await levelShown(page))) failures.push(`${label}: Level nicht zu sehen`);
+  // Esc halten, bis die Pause erscheint (ein Tastendruck kann kürzer als ein Tick sein)
+  await page.keyboard.down("Escape");
+  const pause = await page.waitForSelector(".ui-screen", { timeout: 10_000 }).catch(() => null);
+  await page.keyboard.up("Escape");
+  if (!pause) failures.push(`${label}: keine Pause`);
+  const tile = await page
+    .waitForFunction(
+      () =>
+        Object.keys(localStorage)
+          .filter((k) => /^clove:dovez:loading\/\d+$/.test(k))
+          .map((k) => localStorage.getItem(k))
+          .find((v) => v?.startsWith("data:image")) ?? false,
+      null,
+      { timeout: 10_000 },
+    )
+    .then((h) => h.jsonValue() as Promise<string>)
+    .catch(() => undefined);
+  if (!tile) {
+    failures.push(`${label}: keine Mosaik-Kachel abgelegt`);
+    return;
+  }
+  const png = Buffer.from(
+    await sharp(Buffer.from(tile.slice(tile.indexOf(",") + 1), "base64"))
+      .png()
+      .toBuffer(),
+  );
+  const lit = await litShare(png, 0, 0, 200, 150);
+  console.log(`${label}: Kachel ${(lit * 100).toFixed(1)} % hell`);
+  if (!(await colourful(png)) || lit < 0.05) failures.push(`${label}: Kachel ohne Bild`);
+}
+
+/** Messwerte der Lichtszene (`packages/three-kit/scripts/lightScene.ts`). */
+interface LightPass {
+  readonly maxError: number;
+  readonly mean: Record<string, number>;
+  readonly sphereBrightest: { readonly x: number; readonly y: number };
+}
+
+/** Mittlerer Rotwert des Rechtecks `k` (NaN, wenn es fehlt). */
+function meanOf(p: LightPass, k: string): number {
+  return p.mean[k] ?? Number.NaN;
+}
+
+/**
+ * 2,5D-Licht im Browser: der Shader stimmt mit `shapeFactor` überein (höchstens 2/255),
+ * zum Schlüssellicht geneigte Kanten heller, Kugel mit Glanz oben links, Körper bis 30 %
+ * dunkel, Explosion je näher desto heller, unbeleuchtet unverändert.
+ */
+async function checkLighting(browser: Browser): Promise<void> {
+  const built = await Bun.build({
+    entrypoints: [new URL("../../three-kit/scripts/lightScene.ts", import.meta.url).pathname],
+    target: "browser",
+    format: "iife",
+  });
+  const js = await built.outputs[0]?.text();
+  if (!built.success || !js) {
+    failures.push(`licht: Szene nicht gebaut: ${built.logs.join("; ")}`);
+    return;
+  }
+  const page = await browser.newPage();
+  watch(page, "licht");
+  await page.setContent("<!doctype html><body></body>");
+  await page.addScriptTag({ content: js });
+  const scene = await page.evaluate(
+    () => (window as { lightScene?: { dark: LightPass; lit: LightPass; gray: number } }).lightScene,
+  );
+  await page.close();
+  if (!scene) {
+    failures.push("licht: Szene lieferte kein Ergebnis");
+    return;
+  }
+  const { dark, lit, gray } = scene;
+  const checks: [string, boolean][] = [
+    [
+      `Shader = shapeFactor (${dark.maxError.toFixed(2)}, ${lit.maxError.toFixed(2)})`,
+      dark.maxError <= 2 && lit.maxError <= 2,
+    ],
+    [
+      "Relief: zum Licht heller, vom Licht dunkler",
+      meanOf(dark, "zumLicht") > meanOf(dark, "flachNah") &&
+        meanOf(dark, "flachNah") > meanOf(dark, "vomLicht"),
+    ],
+    ["flache Fläche ohne Punktlicht unverändert", meanOf(dark, "flachNah") === gray],
+    [
+      "Kugel: hellster Pixel oben links",
+      dark.sphereBrightest.x < 0.5 && dark.sphereBrightest.y < 0.5,
+    ],
+    [
+      "Körper: zum Licht heller als Relief, abgewandt bis 30 %",
+      meanOf(dark, "koerperZu") > meanOf(dark, "zumLicht") &&
+        meanOf(dark, "koerperWeg") <= gray * 0.31,
+    ],
+    [
+      "Explosion hellt auf, je näher desto mehr",
+      meanOf(lit, "flachNah") - meanOf(dark, "flachNah") >
+        meanOf(lit, "zumLicht") - meanOf(dark, "zumLicht") &&
+        meanOf(lit, "zumLicht") > meanOf(dark, "zumLicht"),
+    ],
+    [
+      "außerhalb der Reichweite keine Aufhellung",
+      meanOf(lit, "flachFern") === meanOf(dark, "flachFern"),
+    ],
+    [
+      "unbeleuchtet bleibt unverändert",
+      meanOf(dark, "unbeleuchtet") === gray && meanOf(lit, "unbeleuchtet") === gray,
+    ],
+  ];
+  for (const [name, ok] of checks) if (!ok) failures.push(`licht: ${name}`);
+  console.log(`licht: ${checks.filter(([, ok]) => ok).length} / ${checks.length} Prüfungen`);
 }
 
 /** DoveZ-Hauptmenü ohne Logos als HTML: mindestens „Neu“, „Laden“, „Optionen“, „Exit“. */
@@ -300,6 +530,30 @@ try {
   await playDove(cold, "kalt");
   await checkDoveMenus(cold, "dove-menü");
   await cold.close();
+
+  // 1a00. DOVE verlassen und wieder öffnen; ohne WebGL2 ein Hinweis
+  const leave = await browser.newPage({ viewport: { width: 640, height: 480 } });
+  watch(leave, "verlassen");
+  await checkLeaveAndReturn(leave, "verlassen", "dove", DOVE_LEVEL);
+  await checkLeaveAndReturn(leave, "dovez-verlassen", "dovez", DOVEZ_LEVEL);
+  await leave.close();
+  const tilePage = await browser.newPage({ viewport: { width: 800, height: 600 } });
+  watch(tilePage, "dovez-mosaik");
+  await checkDoveZMosaic(tilePage, "dovez-mosaik");
+  await tilePage.close();
+  for (const [game, url, expect] of [
+    ["dove", DOVE_LEVEL, "DOVE cannot start"],
+    ["dovez", `${DOVEZ_LEVEL}&lang=de`, "DoveZ startet nicht"],
+    ["dovez", `${DOVEZ_LEVEL}&lang=en`, "DoveZ cannot start"],
+    ["dovez", `${DOVEZ_LEVEL}&lang=ru`, "DoveZ не запускается"],
+  ] as const) {
+    const noGl = await browser.newPage({ viewport: { width: 640, height: 480 } });
+    const label = `ohne-webgl2 ${game} ${url.slice(-7)}`;
+    watch(noGl, label);
+    await checkWithoutWebgl2(noGl, label, game, url, expect);
+    await noGl.close();
+  }
+  await checkLighting(browser);
 
   // 1a0. Tastenbelegung „WASD + rechte Hand“
   const wasd = await browser.newPage({ viewport: { width: 640, height: 480 } });
@@ -455,8 +709,18 @@ try {
   const context = await browser.newContext({ viewport: { width: 640, height: 480 } });
   const page = await context.newPage();
   watch(page, "shell");
+  // three.js gehört zu DOVE: der Launcher lädt es bis zur Startseite nicht mit
+  const scripts: Promise<string>[] = [];
+  const collect = (r: Response) => {
+    if (r.url().endsWith(".js")) scripts.push(r.text().catch(() => ""));
+  };
+  page.on("response", collect);
   await page.goto(`${ORIGIN}/`);
   await page.waitForSelector(card("dove"));
+  page.off("response", collect);
+  const withThree = (await Promise.all(scripts)).filter((s) => s.includes("THREE.WebGLRenderer"));
+  console.log(`launcher: ${scripts.length} Skripte, ${withThree.length} davon mit three.js`);
+  if (withThree.length > 0) failures.push("launcher: lädt three.js vor dem Start von DOVE");
   const debugItems = await page.locator('.ui-item[data-id*="/debug/"]').count();
   if (debugItems !== 0) failures.push(`launcher: ${debugItems} Debug-Einträge ohne ?debug`);
   if ((await page.locator(".controls-touch").count()) !== 0)
@@ -506,6 +770,10 @@ try {
     await page.waitForSelector(`${item(`install:${id}`)}[disabled]`, { timeout });
   }
   console.log("Offline-Installation abgeschlossen (DOVE und DoveZ).");
+  // dieselbe Sitzung, die den Hinweis auf Software-Rendering zeigt, spielt DOVE
+  await page.goto(`${ORIGIN}/${DOVE_LEVEL}`);
+  await page.waitForSelector("body[data-game=dove]", { timeout: 30_000 });
+  if (!(await levelShown(page))) failures.push("software: DOVE-Level nicht zu sehen");
 
   // 3. Server beenden: DOVE und das DoveZ-Hauptmenü müssen vollständig aus dem Cache starten
   server.kill();
@@ -515,6 +783,12 @@ try {
   await page.waitForSelector('.ui-item[data-id="#/dove"]');
   await playDove(page, "offline");
   await playDoveZMenu(page, "offline-dovez");
+  // und das Level der DoveZ-Spec aus dem Cache bis ins Bild
+  await page.goto(`${ORIGIN}/${DOVEZ_LEVEL}`);
+  await page.waitForSelector("body[data-game=dovez]", { timeout: 30_000 });
+  const offlineLevel = await levelShown(page);
+  console.log(`offline-dovez: Level ${offlineLevel ? "zu sehen" : "nicht zu sehen"}`);
+  if (!offlineLevel) failures.push("offline-dovez: Level nicht zu sehen");
   await browser.close();
 } catch (err) {
   failures.push(String(err));

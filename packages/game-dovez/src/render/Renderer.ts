@@ -1,14 +1,5 @@
 import type { AtlasJson, AtlasSprite } from "@clove/core";
-import { RectCache, type TextureRegistry } from "@clove/pixi-kit";
-import {
-  Container,
-  Graphics,
-  Rectangle,
-  Sprite,
-  Text,
-  Texture,
-  type Renderer as PixiRenderer,
-} from "pixi.js";
+import { RectCache, type TextureRegistry } from "@clove/three-kit";
 import { DRAW_SLOTS, type DrawList, type Quad } from "../sim/effects";
 import { RADIO_LIFT, TICKER_Y } from "../game/hud";
 import { type Lang, hintPrefix } from "../game/lang";
@@ -19,6 +10,7 @@ import type { Surface } from "../sim/surfaces";
 import { idiv } from "../sim/vb";
 import type { World } from "../sim/world";
 import { Compositor, type PlanItem } from "./Compositor";
+import { Container, Label, type Painter, Rect, Sprite, Tex, imageSource } from "./gfx";
 import { paintList } from "./paintList";
 import { PLAIN, SpriteBatch, scratchOptions } from "./SpriteBatch";
 import type { StripTexture } from "./StripMesh";
@@ -146,6 +138,10 @@ const TARGET_STRIPS = new Map<string, RenderTarget>([
 /** Zusatzbilder des HUD werden addiert (`interface*_spec*`). */
 const ADDITIVE = { additive: true } as const;
 
+/** Ausschnitt des Laufbands (im HUD; mit dem HTML-HUD um `RADIO_LIFT` höher). */
+const TICKER_CLIP = { x: 575, y: 540, w: 225, h: 30 } as const;
+const TICKER_CLIP_LIFTED = { ...TICKER_CLIP, y: TICKER_CLIP.y - RADIO_LIFT } as const;
+
 /** Optionen der Gegnerschüsse, je Schuss neu gesetzt. */
 const SHOT = scratchOptions();
 
@@ -178,7 +174,7 @@ export class Renderer {
   private readonly fxBatches: [(typeof FX_SLOTS)[number], SpriteBatch][];
   private readonly layers = new Map<string, Container>();
   /** Texturen je Sprite und Ausschnitt. */
-  private readonly frames = new RectCache<Texture>();
+  private readonly frames = new RectCache<Tex>();
   /** Streifen-Texturen je Schlüssel (sie ändern sich nicht, solange der Renderer lebt). */
   private readonly strips = new Map<string, StripTexture>();
   private readonly compositor: Compositor;
@@ -186,30 +182,26 @@ export class Renderer {
   private readonly screen: Sprite;
   /** Tastenhinweis (`SpielSpezial` Typ 1): je Zeile zwei Schatten und der Text. */
   private readonly hint = new Container();
-  private readonly hintTexts: Text[] = [];
+  private readonly hintTexts: Label[] = [];
   private lastFrame = -1;
   /** HUD (`SpielDisplay`) über dem Spielfeld, nicht gewackelt, nicht abgeblendet. */
   private readonly hud: SpriteBatch;
   private readonly hudLayer = new Container();
-  private readonly tickerClip = new Graphics().rect(575, 540, 225, 30).fill(0xffffff);
   /** Laufband (`ShowMSGS`): Courier 12, RGB(64, 255, 64), GDI nach dem HUD. */
-  private readonly ticker = new Text({
-    text: "",
-    style: { fill: 0x40ff40, fontSize: 12, fontFamily: "Courier New, Courier, monospace" },
-  });
+  private readonly ticker = new Label(12, "Courier New, Courier, monospace");
   /** Abblende-Schwarz über dem Spielfeld (Alpha je Frame). */
-  private readonly fade = new Graphics().rect(0, 0, 800, 550).fill(0x000000);
+  private readonly fade = new Rect(0, 0, 800, 550, 0x000000);
 
   constructor(
     private readonly textures: TextureRegistry,
     private readonly world: World,
     /** Level-Atlas zuerst, dann `spiel`, `standart`. */
     private readonly atlases: readonly AtlasRef[],
-    pixi: PixiRenderer,
+    painter: Painter,
     private readonly opts: RendererOptions = {},
   ) {
-    this.compositor = new Compositor(pixi);
-    this.screen = new Sprite(this.compositor.bb);
+    this.compositor = new Compositor(painter);
+    this.screen = new Sprite(new Tex(this.compositor.bb));
     this.root.addChild(this.screen);
     for (const name of ORDER) {
       if (name.startsWith("env:") || name === "hint" || name === "nova:blits") continue;
@@ -223,9 +215,10 @@ export class Renderer {
     this.root.addChild(this.fade);
     this.root.addChild(this.hudLayer);
     this.hud = new SpriteBatch(this.hudLayer);
+    this.ticker.fill = 0x40ff40;
     this.ticker.position.set(575, TICKER_Y);
-    this.ticker.mask = this.tickerClip;
-    this.root.addChild(this.tickerClip, this.ticker);
+    this.ticker.clip = TICKER_CLIP;
+    this.root.addChild(this.ticker);
   }
 
   /** Alle Seiten-IDs der Atlanten. */
@@ -242,7 +235,7 @@ export class Renderer {
   }
 
   /** Textur eines Atlas-Sprites, optional mit Ausschnitt (x, y, w, h im BMP). */
-  private texture(key: string, rx = 0, ry = 0, rw = -1, rh = -1): Texture | undefined {
+  private texture(key: string, rx = 0, ry = 0, rw = -1, rh = -1): Tex | undefined {
     let t = this.frames.get(key, rx, ry, rw, rh);
     if (t) return t;
     const found = this.sprite(key);
@@ -252,15 +245,17 @@ export class Renderer {
     const h = rh < 0 ? s.h : Math.min(rh, s.h - ry);
     if (w <= 0 || h <= 0) return undefined;
     const page = atlas.json.pages[s.page]!;
-    t = new Texture({
-      source: this.textures.get(page).source,
-      frame: new Rectangle(s.x + rx, s.y + ry, w, h),
+    t = new Tex(imageSource(this.textures.get(page)), {
+      x: s.x + rx,
+      y: s.y + ry,
+      width: w,
+      height: h,
     });
     this.frames.set(key, rx, ry, rw, rh, t);
     return t;
   }
 
-  private surfaceTexture(s: Surface | undefined): Texture | undefined {
+  private surfaceTexture(s: Surface | undefined): Tex | undefined {
     if (!s || !s.key) return undefined;
     return this.texture(s.key, s.rect.x, s.rect.y, s.rect.w, s.rect.h);
   }
@@ -320,7 +315,7 @@ export class Renderer {
   private placeRadio(lift: boolean): void {
     const dy = lift ? -RADIO_LIFT : 0;
     this.hudLayer.y = dy;
-    this.tickerClip.y = dy;
+    this.ticker.clip = lift ? TICKER_CLIP_LIFTED : TICKER_CLIP;
     this.ticker.y = TICKER_Y + dy;
   }
 
@@ -378,7 +373,8 @@ export class Renderer {
     return {
       // der Ausschnitt geht als Uniform an den Shader: je Bild ein eigenes Mesh
       id: `${wrap ? "~" : ""}${s.uid}|${f.x},${f.y},${f.width},${f.height}`,
-      texture: t,
+      source: s,
+      tex: t,
       frame: [f.x / s.width, f.y / s.height, f.width / s.width, f.height / s.height],
       wrap,
     };
@@ -394,10 +390,7 @@ export class Renderer {
     const lines = h ? (this.world.playersMinus1 === 1 ? [1, 2] : [0]) : [];
     const need = lines.length * 3;
     while (this.hintTexts.length < need) {
-      const t = new Text({
-        text: "",
-        style: { fontFamily: "Arial", fontSize: 70, fill: 0xffffff },
-      });
+      const t = new Label(70, "Arial");
       this.hintTexts.push(t);
       this.hint.addChild(t);
     }
@@ -416,7 +409,7 @@ export class Renderer {
       parts.forEach(([x, py, color], k) => {
         const t = this.hintTexts[3 * n + k]!;
         t.text = text;
-        t.style.fill = color;
+        t.fill = color;
         t.position.set(x, py);
       });
     });
@@ -526,7 +519,7 @@ export class Renderer {
     paintList(b, list, (q) => this.quadTexture(q), this.texture(BAR));
   }
 
-  private quadTexture(q: Quad): Texture | undefined {
+  private quadTexture(q: Quad): Tex | undefined {
     if (q.surface)
       return q.src
         ? this.texture(
@@ -762,12 +755,11 @@ export class Renderer {
   }
 
   destroy(): void {
-    for (const t of this.frames.values()) t.destroy(false);
     this.frames.clear();
     this.strips.clear();
-    for (const c of this.layers.values()) c.destroy({ children: true });
-    this.hint.destroy({ children: true });
+    for (const t of this.hintTexts) t.destroy();
+    this.ticker.destroy();
     this.compositor.destroy();
-    this.root.destroy({ children: true });
+    this.root.destroy();
   }
 }

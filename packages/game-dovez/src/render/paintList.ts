@@ -1,4 +1,4 @@
-import type { Texture } from "pixi.js";
+import type { Tex } from "./gfx";
 import type { DrawList, Quad } from "../sim/effects";
 import { scratchOptions, type SpriteBatch } from "./SpriteBatch";
 
@@ -15,8 +15,8 @@ const o = scratchOptions();
 export function paintList(
   b: SpriteBatch,
   list: DrawList,
-  texture: (q: Quad) => Texture | undefined,
-  bar: Texture | undefined,
+  texture: (q: Quad) => Tex | undefined,
+  bar: Tex | undefined,
 ): void {
   for (const q of list.quads) {
     const tex = texture(q);

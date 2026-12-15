@@ -8,7 +8,17 @@ import { combineKeys, createPadState, padKeys, type PadSnapshot } from "../src/g
 import { hudLayout } from "../src/hud";
 import { keyName } from "../src/keymap";
 import { parseRoute } from "../src/router";
-import { DEFAULT_SETTINGS, loadSettings, reducedMotion, sanitizeSettings } from "../src/settings";
+import {
+  DEFAULT_SETTINGS,
+  graphicsQuality,
+  loadSettings,
+  reducedMotion,
+  sanitizeSettings,
+  saveSettings,
+  type Settings,
+} from "../src/settings";
+import { applyDisplay, displayFields } from "../src/pages/forms";
+import type { PageContext } from "../src/pages/context";
 import { collectSaves, restoreSaves, storageFor } from "../src/storage";
 import { TEXTS } from "../src/texts";
 import { NavEdges, SecretMatcher, gateKeys, moveIndex, stageItemCss } from "../src/ui/model";
@@ -71,6 +81,29 @@ describe("Einstellungen", () => {
     expect(sanitizeSettings({ resolution: "8k" }).resolution).toBe("original");
   });
 
+  test("Grafik: Vorgabe Auto, unbekannte Werte lesen sich als Auto", () => {
+    expect(DEFAULT_SETTINGS.graphics).toBe("auto");
+    expect(sanitizeSettings({}).graphics).toBe("auto");
+    expect(sanitizeSettings({ graphics: "low" }).graphics).toBe("low");
+    expect(sanitizeSettings({ graphics: "high" }).graphics).toBe("high");
+    expect(sanitizeSettings({ graphics: "ultra" }).graphics).toBe("auto");
+  });
+
+  test("Grafik: Auto wird ohne Grafikkarte niedrig, sonst und ohne Erkennung hoch", () => {
+    expect(graphicsQuality("auto", true)).toBe("low");
+    expect(graphicsQuality("auto", false)).toBe("high");
+    expect(graphicsQuality("auto", undefined)).toBe("high");
+    expect(graphicsQuality("high", true)).toBe("high");
+    expect(graphicsQuality("low", false)).toBe("low");
+  });
+
+  test("Grafik: Beschriftungen in allen Sprachen der Shell", () => {
+    for (const texts of Object.values(TEXTS)) {
+      for (const key of ["graphics", "graphicsAuto", "graphicsLow", "graphicsHigh", "graphicsHelp"])
+        expect((texts as Record<string, string>)[key]?.length ?? 0).toBeGreaterThan(0);
+    }
+  });
+
   test("bewegungsarm: fest an oder aus, sonst nach dem System", () => {
     expect(reducedMotion("reduce", false)).toBe(true);
     expect(reducedMotion("full", true)).toBe(false);
@@ -79,11 +112,59 @@ describe("Einstellungen", () => {
     expect(sanitizeSettings({ language: "ru" }).language).toBe("ru");
   });
 
+  test("Grafik in der Darstellung: Auto, Niedrig, Hoch; gewählt, gespeichert, wieder geladen", () => {
+    const storage = fakeStorage();
+    let settings: Settings = loadSettings(storage);
+    const c: PageContext = {
+      t: () => translator(TEXTS, "de"),
+      locale: () => "de",
+      settings: () => settings,
+      update: (patch) => {
+        settings = { ...settings, ...patch };
+        saveSettings(storage, settings);
+      },
+      games: [],
+    };
+    const field = () => displayFields(c).find((f) => f.id === "graphics");
+    expect(field()).toMatchObject({
+      kind: "choice",
+      value: "auto",
+      options: [{ value: "auto" }, { value: "low" }, { value: "high" }],
+    });
+    for (const quality of ["low", "high", "auto"] as const) {
+      applyDisplay(c, { graphics: quality }, "graphics");
+      expect(field()).toMatchObject({ value: quality });
+      expect(loadSettings(storage).graphics).toBe(quality);
+    }
+    // ein unbekannter Wert ändert nichts
+    applyDisplay(c, { graphics: "ultra" }, "graphics");
+    expect(loadSettings(storage).graphics).toBe("auto");
+  });
+
+  test("Grafik: Beschriftungen wie in der Spec, Deutsch und Englisch", () => {
+    expect(graphicsLabels("de")).toEqual(["Grafik", "Auto", "Niedrig", "Hoch"]);
+    expect(graphicsLabels("en")).toEqual(["Graphics", "auto", "low", "high"]);
+  });
+
   test("kaputtes JSON im Speicher schadet nicht", () => {
     expect(loadSettings({ getItem: () => "{kaputt" })).toEqual(DEFAULT_SETTINGS);
     expect(loadSettings(undefined)).toEqual(DEFAULT_SETTINGS);
   });
 });
+
+/** Beschriftung und Optionen des Feldes „Grafik“ in der Sprache `lang`. */
+function graphicsLabels(lang: "de" | "en"): string[] {
+  const c: PageContext = {
+    t: () => translator(TEXTS, lang),
+    locale: () => lang,
+    settings: () => DEFAULT_SETTINGS,
+    update: () => undefined,
+    games: [],
+  };
+  const f = displayFields(c).find((x) => x.id === "graphics");
+  if (f?.kind !== "choice") throw new Error("kein Auswahlfeld");
+  return [f.label, ...f.options.map((o) => o.label)];
+}
 
 /** `Storage`-Ersatz über eine Map. */
 function fakeStorage(init: Record<string, string> = {}) {

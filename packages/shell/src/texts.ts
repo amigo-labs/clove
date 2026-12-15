@@ -45,6 +45,12 @@ const DE = {
   resolutionHd: "HD (Bildschirmauflösung)",
   resolutionHelp:
     "„Kanten geglättet“ rundet die Treppen an schrägen Kanten der Pixelgrafik ab. „HD“ zeichnet in der Auflösung des Bildschirms: Drehungen, Überblendungen, Linien und Schrift werden schärfer, die Pixelgrafik bleibt. Beides braucht mehr Grafikleistung.",
+  graphics: "Grafik",
+  graphicsAuto: "Auto",
+  graphicsLow: "Niedrig",
+  graphicsHigh: "Hoch",
+  graphicsHelp:
+    "„Hoch“ zeigt die Welt mit Tiefe: Licht, Schatten und Sprites mit Seitenflächen. „Niedrig“ zeichnet das flache Bild und schont schwache Geräte. „Auto“ wählt „Niedrig“, wenn der Browser ohne Grafikkarte zeichnet.",
   softwareRendering:
     "Der Browser zeichnet ohne Grafikkarte (Hardwarebeschleunigung aus oder gesperrt). Am flüssigsten läuft dann „Original“ mit „ganzzahlig“ oder „weich“. Einschalten lässt sie sich in den Einstellungen des Browsers unter „Hardwarebeschleunigung“.",
   scanlines: "Rasterlinien (Röhrenmonitor)",
@@ -174,6 +180,12 @@ export const TEXTS: Readonly<Record<Locale, Dictionary<TextKey>>> = {
     resolutionHd: "HD (screen resolution)",
     resolutionHelp:
       "“Smoothed edges” rounds off the stair steps on diagonal edges of the pixel art. “HD” renders at the screen's resolution: rotations, blending, lines and text get sharper; the pixel art stays. Both need more graphics power.",
+    graphics: "Graphics",
+    graphicsAuto: "auto",
+    graphicsLow: "low",
+    graphicsHigh: "high",
+    graphicsHelp:
+      "“High” shows the world with depth: light, shadows and sprites with sides. “Low” draws the flat picture and spares weak devices. “Auto” picks “low” when the browser draws without the graphics card.",
     softwareRendering:
       "The browser is drawing without the graphics card (hardware acceleration off or blocked). “original” with “integer” or “smooth” runs best then. You can turn it on in the browser settings under “hardware acceleration”.",
     scanlines: "Scanlines (CRT look)",
@@ -297,6 +309,12 @@ export const TEXTS: Readonly<Record<Locale, Dictionary<TextKey>>> = {
     resolutionHd: "HD (разрешение экрана)",
     resolutionHelp:
       "«Сглаженные края» скругляют ступеньки на наклонных краях пиксельной графики. «HD» рисует в разрешении экрана: повороты, наложения, линии и текст становятся чётче, пиксельная графика остаётся. Оба режима требуют больше ресурсов видеокарты.",
+    graphics: "Графика",
+    graphicsAuto: "авто",
+    graphicsLow: "низкая",
+    graphicsHigh: "высокая",
+    graphicsHelp:
+      "«Высокая» показывает мир с глубиной: свет, тени и спрайты с боковыми гранями. «Низкая» рисует плоскую картинку и бережёт слабые устройства. «Авто» выбирает «низкую», если браузер рисует без видеокарты.",
     softwareRendering:
       "Браузер рисует без видеокарты (аппаратное ускорение выключено или заблокировано). Плавнее всего тогда «оригинальное» с целочисленным или сглаженным масштабом. Включить ускорение можно в настройках браузера («аппаратное ускорение»).",
     scanlines: "Строки развёртки (как на ЭЛТ)",

@@ -1,6 +1,6 @@
 import type { GameHost } from "@clove/core";
-import type { TextureRegistry } from "@clove/pixi-kit";
-import type { Container } from "pixi.js";
+import type { TextureRegistry } from "@clove/three-kit";
+import type { Batches } from "../render/Renderer";
 import type { DoveAudio } from "../audio/DoveAudio";
 import type { VbRnd } from "../sim/VbRnd";
 import type { FrameCache } from "../render/FrameCache";
@@ -25,7 +25,8 @@ export interface FlowEnv {
  * `render()` baut die Szene nach neuen Ticks oder einem Bildschirmwechsel auf.
  */
 export interface Screen<R> {
-  readonly root: Container;
+  /** Das zuletzt aufgebaute Bild in den Batch (auch ohne neuen Tick, z. B. nach einer Größenänderung). */
+  draw(b: Batches): void;
   /** Bild-IDs, die vor dem ersten `update()` geladen sein müssen. */
   readonly images: readonly string[];
   update(): R | undefined;

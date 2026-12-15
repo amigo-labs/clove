@@ -28,6 +28,8 @@ export interface Settings {
   readonly scale: ScaleMode;
   /** Renderauflösung: Original (Vorgabe), mit Kantenglättung oder HD in Bildschirmauflösung. */
   readonly resolution: RenderResolution;
+  /** Grafikqualität der 2,5D-Darstellung (Licht, Schatten, extrudierte Seiten). */
+  readonly graphics: GraphicsSetting;
   /** Rasterlinien über dem Spielbild (reine CSS-Schicht). */
   readonly scanlines: boolean;
   /** Maus und Touch steuern das Schiff (Erweiterung; ohne Zeigerbewegung wie das Original). */
@@ -49,6 +51,19 @@ export const SCALE_MODES = ["integer", "fit", "smooth"] as const satisfies reado
 
 export const RESOLUTIONS = ["original", "xbr", "hd"] as const satisfies readonly RenderResolution[];
 
+/** Grafik: „auto“ wählt ohne Grafikkarte (Software-Rendering) „low“, sonst „high“. */
+export const GRAPHICS = ["auto", "low", "high"] as const;
+export type GraphicsSetting = (typeof GRAPHICS)[number];
+
+/** Die Grafikqualität für das Spiel; `software` ist die Erkennung (unbekannt: Grafikkarte). */
+export function graphicsQuality(
+  setting: GraphicsSetting,
+  software: boolean | undefined,
+): "low" | "high" {
+  if (setting !== "auto") return setting;
+  return software === true ? "low" : "high";
+}
+
 export const DEFAULT_SETTINGS: Settings = {
   language: "auto",
   volume: { master: 1, music: 1, sfx: 1, voice: 1 },
@@ -56,6 +71,7 @@ export const DEFAULT_SETTINGS: Settings = {
   motion: "auto",
   scale: "fit",
   resolution: "original",
+  graphics: "auto",
   scanlines: false,
   pointer: true,
   autofire: true,
@@ -157,6 +173,7 @@ export function sanitizeSettings(
     motion: MOTION_PREFERENCES.find((m) => m === r["motion"]) ?? d.motion,
     scale: SCALE_MODES.find((m) => m === r["scale"]) ?? d.scale,
     resolution: RESOLUTIONS.find((m) => m === r["resolution"]) ?? d.resolution,
+    graphics: GRAPHICS.find((m) => m === r["graphics"]) ?? d.graphics,
     scanlines: typeof r["scanlines"] === "boolean" ? r["scanlines"] : d.scanlines,
     pointer: typeof r["pointer"] === "boolean" ? r["pointer"] : d.pointer,
     autofire: typeof r["autofire"] === "boolean" ? r["autofire"] : d.autofire,

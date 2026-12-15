@@ -36,9 +36,9 @@ records the findings and the build plan.
 
 | Decision | Choice |
 |---|---|
-| Fidelity | **1:1 port with original assets** |
+| Fidelity | **1:1 port with original assets** — *(M9)* simulation, rules and assets stay 1:1; the presentation becomes 2.5D (see „Renderer three.js") |
 | All-in-one | **One launcher, two games** — shared shell, separate engines |
-| Renderer | **PixiJS** (WebGL 2D) |
+| Renderer | ~~**PixiJS** (WebGL 2D)~~ *(M9)* **three.js**, 2.5D view (see „Renderer three.js"); PixiJS removed (`remove-pixi`) |
 | Game logic | **TypeScript** |
 | Order | **DOVE first**, DoveZ as the second stage |
 | Tracker music | **`libopenmpt.js` at runtime** (~4 MB of modules instead of 60–100 MB OGG) |
@@ -323,9 +323,9 @@ amigo-clove/
 ├─ .oxfmtrc.json                 # format (oxfmt)
 ├─ original-dove/  original-dovez/     # untouched, read-only reference
 ├─ packages/
-│  ├─ core/       @clove/core      – mechanics-free building blocks, no Pixi, no DOM
+│  ├─ core/       @clove/core      – mechanics-free building blocks, no renderer, no DOM
 │  ├─ formats/    @clove/formats   – pure parsers/serializers, isomorphic, no dependencies
-│  ├─ pixi-kit/   @clove/pixi-kit  – Pixi adapter (scaling, atlas, debug overlay)
+│  ├─ three-kit/  @clove/three-kit – three.js adapter (scaling, textures, xBR, sprite batch, depth, light) *(M9, was pixi-kit)*
 │  ├─ assetkit/   @clove/assetkit  – CLI converter (Node-only, ffmpeg/sharp)
 │  ├─ game-dove/  game-dovez/      – the two engines
 │  └─ shell/      @clove/shell     – launcher (Vite app, only deploy target)
@@ -344,7 +344,7 @@ ffmpeg. Consequences: round-trip tests run without I/O in milliseconds, and the
 parsers are **runnable in the browser**, so a debug mode can load original files via
 drag & drop. That is worth its weight in gold for the DoveZ reverse engineering.
 
-**`core` separated from `pixi-kit`:** the simulation must never see Pixi. This
+**`core` separated from the renderer adapter** (`three-kit` *(M9)*, `pixi-kit` before): the simulation must never see the renderer. This
 boundary is enforced by a lint rule, not by convention (oxlint
 `no-restricted-imports` as an override on `sim/**`).
 
@@ -358,7 +358,7 @@ enemies, weapons, levels or score.*
 structurally the same data structure — one span-overlap test serves both),
 SoA pools, `BundleLoader`/`Manifest`, `AudioBus`/`SfxPool`/`ModulePlayer`,
 `InputSource`, `SaveStore`, `Replay`/`Hash`, `GameModule`, i18n. Plus from
-`pixi-kit`: `ScreenRoot` (integer scaling + letterbox), `AtlasRegistry`,
+the renderer adapter (`three-kit` *(M9)*): `ScreenRoot` (integer scaling + letterbox), `AtlasRegistry`,
 `BitmapFontLoader`, `DebugOverlay`.
 
 **Explicitly not shared:** no common entity base class (DOVE is
@@ -478,9 +478,53 @@ future open fields:
 
 **Rendering:** `antialias: false`, `roundPixels: true`, `scaleMode: 'nearest'`,
 fixed layer order without `sortableChildren`. Bitmap fonts from `text.spr` and
-`text2.spr` — never Pixi `Text` with a canvas font, that would not be a 1:1 port.
+`text2.spr` — never a text in a canvas font, that would not be a 1:1 port. *(M9)* The
+only system-font texts are those the original draws with GDI (DoveZ's ticker and key
+hint), drawn as GDI did.
 *(M3)* `text.spr`: 31×3 glyphs of 8×12 each, mapping from `GetLetter` (A–Z,
 digits, punctuation, umlauts); sliced at runtime as sub-textures.
+
+### Renderer three.js *(M9)*
+
+Decided by the owner on 2026-12-14: **three.js replaces PixiJS** in both games, and the
+games are shown as a **2.5D world**. Revised the same day after the first prototype
+(a tilted, following camera „looks like looking at a wall at an angle"): **the perspective
+stays identical** — a straight, fixed camera shows the playfield exactly where the flat
+view shows it — and **the world gets depth**: the borders of the playfield (landscape
+objects and walls) are extruded backwards from the original bitmaps, so their sides show
+on the side towards the playfield centre; shots and collectibles are lit as spheres; DOVE's
+enemies and bosses are lit as bodies inflated from their silhouettes (`dove-inflated-enemies`;
+owner, 2026-12-15: derived bodies first, real 3D models only later with new assets); background
+layers lie deeper; light and shadow come on top (owner, 2026-12-15: „only the borders should
+have depth, shots should be spheres, the collectibles spheres too"). There are no 3D models; all
+depth is built from the original sprites at runtime, `assets/**` is unchanged.
+
+- **What stays 1:1:** simulation, rules, assets, sounds, the bitmap-font rule for
+  everything in the canvas. The simulation stays two-dimensional; collision, bounds and
+  the pointer target are computed in playfield pixels as before, so replays and level
+  hashes do not move. `sim/**` must not import `three` (same rule as for Pixi).
+- **What no longer is:** the picture. 2.5D is the only view for players — this is not an
+  „optional modernization" that can be turned off. A **flat orthographic camera** remains
+  as a debug URL option (`view=flat`, a few lines in the game, not a separate module) for
+  the comparison
+  with frames of the original (`original-reference-frames`) and for verification pins.
+- **Quality:** a setting „Graphics: Auto | Low | High"; Auto picks Low when the shell
+  detects software rendering. Low draws the plain picture, without lighting, shadows and
+  extruded sides.
+- **Bundle:** three.js is loaded with a dynamic `import()` when a game boots, in two
+  chunks under 120 KB gzip each (about 139 KB together). While PixiJS still shipped for
+  DoveZ, the total JS limit was 500 KB instead of 450 KB (owner, 2026-12-14);
+  `remove-pixi` lowered it back to 450 KB.
+- **WebGL2 required:** current three.js needs WebGL2. Without it a game shows a note
+  (its own text, through the `UiScreen` note) instead of starting; there is no fallback
+  renderer.
+- **Order:** DOVE on three.js with a flat view that matches today's picture (the net),
+  DOVE in 2.5D, DoveZ on three.js, DoveZ in 2.5D, then PixiJS and `@clove/pixi-kit` are
+  removed (`remove-pixi`, done: PixiJS left the repository before DoveZ's 2.5D view).
+  Specs: see the spec index,
+  „Renderer migration".
+- The rendering rules above (`antialias: false`, nearest filtering, fixed layer order)
+  apply to the flat view; the 2.5D view settles its own in `dove-25d-view`.
 
 ### Launcher shell
 
@@ -488,8 +532,8 @@ Contract `GameModule` in `@clove/core`: the **shell owns** the canvas,
 AudioContext, SaveStore, input device layer, locale, loading screen and
 routing, plus *(after M9)* all HTML screens outside the levels
 (`GameHost.ui`, see „Menus as HTML"). The **game owns** flow, rules
-and saves as well as everything in the canvas from `boot()` on — the Pixi
-application on the passed canvas, levels, original animations. The game never touches
+and saves as well as everything in the canvas from `boot()` on — the renderer
+(three.js *(M9)*) on the passed canvas, levels, original animations. The game never touches
 `location`, `document.title` or the creation of the canvas and AudioContext.
 
 `dispose()` must clean up hard; in dev builds the shell verifies this via
@@ -594,10 +638,13 @@ simulation without the addition**, i.e. unchanged reference replays and level ha
   still applies to everything in the canvas.
 - **Display:** `GameHost.scaleMode` (default `fit` window-filling sharp, `integer` 1:1 pixels as before,
   `smooth`), grid lines as a CSS layer, fullscreen over the whole page.
+  `GameHost.graphics` *(M9)* gives the resolved quality of the setting „Graphics"
+  (`low` | `high`; Auto is Low under software rendering), read live per frame; a game
+  without it draws as on High (`dove-25d-lighting`).
   At an integer factor of device pixels per game pixel the browser scales the
   1× canvas exactly via `pixelated`; otherwise the canvas is m times the
   logical size (m integer, rounded up to the device pixels, at most 4;
-  `@clove/pixi-kit` records the logical size as `data-logical-width/-height`).
+  `@clove/three-kit` records the logical size as `data-logical-width/-height`).
   `GameHost.resolution` `original` then draws at 1× and scales up via
   nearest to m, the browser filters the rest (sharp-bilinear); `xbr` likewise draws
   at 1× and always scales up via the xBR shader (level 2, one pass,

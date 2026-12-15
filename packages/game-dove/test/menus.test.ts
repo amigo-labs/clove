@@ -7,6 +7,7 @@ import {
   continueConfirm,
   creditsText,
   farewellNotice,
+  noGraphicsNotice,
   getReadyNotice,
   highscoreInput,
   levelSelectMenu,
@@ -122,5 +123,15 @@ describe("HTML-Bildschirme von DOVE", () => {
     }
     expect(farewellNotice(true)).toMatchObject({ until: { ms: 5000 } });
     expect(farewellNotice(true).lines).toContain("www.Kauto.de");
+  });
+
+  test("Hinweis ohne WebGL2 in beiden Sprachen, jede Taste führt zurück", () => {
+    for (const german of [true, false]) {
+      const n = noGraphicsNotice(german);
+      expect(n).toMatchObject({ kind: "notice", until: "any", back: "back" });
+      expect(n.lines?.length).toBeGreaterThan(0);
+      expect(n.lines?.join(" ")).toContain("WebGL 2");
+    }
+    expect(noGraphicsNotice(true).lines).not.toEqual(noGraphicsNotice(false).lines);
   });
 });

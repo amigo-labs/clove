@@ -1,8 +1,8 @@
 import { FixedStepLoop, type AtlasJson, type GameHost } from "@clove/core";
-import { WindowFocus, probeEnd, probeStart, type TextureRegistry } from "@clove/pixi-kit";
-import type { Application } from "pixi.js";
+import { WindowFocus, probeEnd, probeStart, type TextureRegistry } from "@clove/three-kit";
 import { DovezAudio } from "../audio/DovezAudio";
 import { loadLevelPack } from "../data/LevelPack";
+import type { Container, Painter } from "../render/gfx";
 import { Renderer } from "../render/Renderer";
 import { NO_INPUT } from "../sim/player";
 import type { SpriteSource } from "../sim/surfaces";
@@ -22,7 +22,9 @@ import type { ScreenTargets } from "./screenTargets";
 /** Was alle Abschnitte eines Spiels teilen (einmal je `bootGame`). */
 export interface GameContext {
   readonly host: GameHost;
-  readonly app: Application;
+  /** Was im Canvas steht (die Level-Szene hängt sich hier ein). */
+  readonly stage: Container;
+  readonly painter: Painter;
   readonly textures: TextureRegistry;
   /** Atlanten `spiel` und `standart`. */
   readonly globals: readonly [AtlasJson, AtlasJson];
@@ -94,7 +96,7 @@ export class LevelScene implements Scene {
   private attached = false;
   private attach(): void {
     this.attached = true;
-    this.ctx.app.stage.addChild(this.renderer.root);
+    this.ctx.stage.addChild(this.renderer.root);
     this.audio?.playMusic(this.music);
     this.loop.reset(this.ctx.host.now());
   }
@@ -137,7 +139,7 @@ export class LevelScene implements Scene {
     world.padOfPlayer = (p) => (p < pads() ? p + 1 : 0);
     world.rumbleOn = [ctx.config.vibration[0], ctx.config.vibration[1]];
     world.rumbleBase = [ctx.config.vibrationStrength[0], ctx.config.vibrationStrength[1]];
-    const renderer = new Renderer(textures, world, atlases, ctx.app.renderer, {
+    const renderer = new Renderer(textures, world, atlases, ctx.painter, {
       lang,
       keyLabel: (action, set) => keyLabel(host, action, set),
       calm: () => host.reducedMotion === true,
@@ -151,9 +153,9 @@ export class LevelScene implements Scene {
 
   /** `NewPictureToLoadingscreen`: das letzte Spielbild ins Mosaik. */
   private snapshot(): void {
-    const { app, targets, mosaic } = this.ctx;
-    targets.draw(app.stage, targets.shot, true);
-    mosaic.add(app.renderer, targets.shot);
+    const { stage, painter, targets, mosaic } = this.ctx;
+    targets.draw(stage, targets.shot, true);
+    mosaic.add(painter, targets.shot);
   }
 
   /** Vibration je Tick erneuern (der Motorimpuls des Hosts ist kurz), Ende einmal melden. */

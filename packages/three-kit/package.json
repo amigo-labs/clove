@@ -1,5 +1,5 @@
 {
-  "name": "@clove/pixi-kit",
+  "name": "@clove/three-kit",
   "version": "0.0.0",
   "private": true,
   "license": "MIT",
@@ -9,6 +9,9 @@
   },
   "dependencies": {
     "@clove/core": "workspace:*",
-    "pixi.js": "8.23.0"
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.187.0"
   }
 }

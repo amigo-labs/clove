@@ -1,5 +1,3 @@
-import { GlProgram, Mesh, MeshGeometry, Shader, type Texture, UniformGroup } from "pixi.js";
-
 /**
  * Kantenglättung für Pixelgrafik: vergrößert ein Bild in Originalauflösung auf
  * ein ganzzahliges Vielfaches und rundet dabei Treppen an Kanten ab. Eigene
@@ -20,23 +18,12 @@ import { GlProgram, Mesh, MeshGeometry, Shader, type Texture, UniformGroup } fro
  * Ecken (I, C, A, G), die Nachbarn je Ecke um 90° gedreht. Der Übergang an der
  * Kante ist etwa ein Zielpixel breit; nur dort entstehen Mischfarben. Ohne
  * Kante bleibt E unverändert.
+ *
+ * Gerechnet wird mit y nach unten wie im Bild: Das Render-Ziel von three.js
+ * liegt mit y nach oben im Speicher, `at` spiegelt beim Lesen.
  */
-
-const VERTEX = `
-in vec2 aPosition;
-in vec2 aUV;
-out vec2 vUV;
-uniform mat3 uProjectionMatrix;
-uniform mat3 uWorldTransformMatrix;
-uniform mat3 uTransformMatrix;
-void main() {
-  mat3 mvp = uProjectionMatrix * uWorldTransformMatrix * uTransformMatrix;
-  gl_Position = vec4((mvp * vec3(aPosition, 1.0)).xy, 0.0, 1.0);
-  vUV = aUV;
-}
-`;
-
-const FRAGMENT = `
+export const XBR_FRAGMENT = `
+precision highp float;
 in vec2 vUV;
 out vec4 finalColor;
 uniform sampler2D uTexture;
@@ -47,7 +34,10 @@ uniform float uStep;
 const vec3 LUMA = vec3(14.352, 28.176, 5.472);
 const float SIMILAR = 15.0;
 
-vec4 at(vec2 c, float x, float y) { return texture(uTexture, (c + vec2(x, y)) / uSize); }
+vec4 at(vec2 c, float x, float y) {
+  vec2 q = c + vec2(x, y);
+  return texture(uTexture, vec2(q.x, uSize.y - q.y) / uSize);
+}
 vec4 luma(vec4 a, vec4 b, vec4 c, vec4 d) {
   return vec4(dot(a.rgb, LUMA), dot(b.rgb, LUMA), dot(c.rgb, LUMA), dot(d.rgb, LUMA));
 }
@@ -59,7 +49,7 @@ vec4 along(vec4 a, vec4 b, vec4 c, vec4 d, vec4 e, vec4 f, vec4 g, vec4 h) {
 }
 
 void main() {
-  vec2 p = vUV * uSize;
+  vec2 p = vec2(vUV.x, 1.0 - vUV.y) * uSize;
   vec2 fp = fract(p);
   vec2 c = floor(p) + 0.5;
 
@@ -130,52 +120,3 @@ void main() {
   finalColor = d1.r + d1.g + d1.b <= d2.r + d2.g + d2.b ? r2 : r1;
 }
 `;
-
-let program: GlProgram | undefined;
-
-/** Bild `texture` (`width` × `height`, Auflösung 1) per xBR auf `scale.set(m)` vergrößert. */
-export class XbrPresent {
-  readonly mesh: Mesh<MeshGeometry, Shader>;
-  private readonly uniforms: UniformGroup<{
-    uSize: { value: Float32Array; type: "vec2<f32>" };
-    uStep: { value: number; type: "f32" };
-  }>;
-
-  constructor(texture: Texture, width: number, height: number) {
-    // die Lage im Quellpixel braucht volle Genauigkeit (mediump reicht nicht für 800 Texel)
-    program ??= GlProgram.from({
-      vertex: VERTEX,
-      fragment: FRAGMENT,
-      name: "clove-xbr",
-      preferredFragmentPrecision: "highp",
-    });
-    const geometry = new MeshGeometry({
-      positions: new Float32Array([0, 0, width, 0, width, height, 0, height]),
-      uvs: new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]),
-      indices: new Uint32Array([0, 1, 2, 0, 2, 3]),
-    });
-    this.uniforms = new UniformGroup({
-      uSize: { value: new Float32Array([width, height]), type: "vec2<f32>" },
-      uStep: { value: 1, type: "f32" },
-    });
-    const shader = new Shader({
-      glProgram: program,
-      resources: { uTexture: texture.source, xbrUniforms: this.uniforms },
-    });
-    this.mesh = new Mesh({ geometry, shader, texture });
-  }
-
-  /** Vergrößerung m (ganzzahlig): Zielgröße und Breite des Kantenübergangs. */
-  setScale(m: number): void {
-    this.mesh.scale.set(m);
-    this.uniforms.uniforms.uStep = 1 / m;
-    this.uniforms.update();
-  }
-
-  destroy(): void {
-    const { geometry, shader } = this.mesh;
-    this.mesh.destroy();
-    geometry.destroy();
-    shader?.destroy();
-  }
-}

@@ -6,12 +6,23 @@ import {
   type GameModule,
   type Replay,
 } from "@clove/core";
-import { TextureRegistry, createScreen } from "@clove/pixi-kit";
+import {
+  DOVE_DEPTH,
+  PlayfieldView,
+  type Screen,
+  SpriteBatch,
+  TextureRegistry,
+  WebGL2Unavailable,
+  createScreen,
+} from "@clove/three-kit";
 import { DoveAudio } from "./audio/DoveAudio";
 import { Flow, type DebugStart, type FlowOptions } from "./flow/Flow";
+import { noGraphicsNotice } from "./flow/menus";
+import { frameQuality } from "./render/quality";
 import { FrameCache } from "./render/FrameCache";
 import { KeyEdges } from "./flow/input";
 import type { FlowEnv } from "./flow/screen";
+import { Stage } from "./flow/stage";
 import { DOVE_GAMEPAD } from "./controls";
 import { doveHud, spriteSheet } from "./hud";
 import type { BoundKeys } from "./scriptText";
@@ -59,6 +70,38 @@ function parseDebug(o: Options): DebugStart | undefined {
   };
 }
 
+/** Normalen der Bilder: die Gegner-Atlanten `image/feinde<n>` aufgeblasen, sonst Relief. */
+export function enemyNormals(id: string): "relief" | "inflated" {
+  return id.startsWith("image/feinde") ? "inflated" : "relief";
+}
+
+/**
+ * Ohne WebGL2: ein Hinweis statt des Spiels, danach zurück zum Launcher. Die Instanz
+ * hat nichts zu zeigen und nichts freizugeben.
+ */
+function withoutGraphics(host: GameHost): DoveInstance {
+  const closed = new AbortController();
+  void host.ui
+    .show(noGraphicsNotice(host.locale.toLowerCase().startsWith("de")), closed.signal)
+    .then((r) => {
+      if (r.id !== "aborted") host.exit();
+    });
+  return {
+    hud: () => null,
+    probe: () => Promise.resolve(null),
+    replay: () => ({
+      version: 1,
+      game: "dove",
+      level: "",
+      seed: 0,
+      ticks: 0,
+      input: [],
+      hashes: [],
+    }),
+    dispose: () => closed.abort(),
+  };
+}
+
 /**
  * DOVE als `GameModule`: NEO-ARTS-Logo, Titel mit Menü, Optionen,
  * Levelauswahl, Story-Intro, Get Ready, Spiel mit Pause, Continue,
@@ -66,7 +109,8 @@ function parseDebug(o: Options): DebugStart | undefined {
  * URL-Optionen: `level` (Direktstart, überspringt Titel/Intro/Get Ready),
  * `nointro=1`, `seed`, `shots` (0/1/2), `walls=1`, Debug: `invincible=1`,
  * `from=<Tick>`, `lives`, `score`, Ausrüstung `colour`, `stage`, `options`, `bomb=1`,
- * `shield=1`, Sichtprüfung `screen=<Name>` (siehe `FlowOptions.screen`).
+ * `shield=1`, Sichtprüfung `screen=<Name>` (siehe `FlowOptions.screen`), flache
+ * Ansicht statt 2,5D `view=flat` (Vergleich mit dem Original, Pins).
  */
 const dove: GameModule = {
   id: "dove",
@@ -75,14 +119,40 @@ const dove: GameModule = {
   preload: ["core", "screens"],
   gamepad: DOVE_GAMEPAD,
   async boot(host: GameHost, options = {}): Promise<DoveInstance> {
-    const app = await createScreen({
-      canvas: host.canvas,
-      width: SCREEN_WIDTH,
-      height: SCREEN_HEIGHT,
-      scale: () => host.scaleMode?.() ?? "integer",
-      resolution: () => host.resolution?.() ?? "original",
-    });
-    const textures = new TextureRegistry(host.assets, app.renderer);
+    let screen: Screen;
+    try {
+      screen = createScreen({
+        canvas: host.canvas,
+        width: SCREEN_WIDTH,
+        height: SCREEN_HEIGHT,
+        scale: () => host.scaleMode?.() ?? "integer",
+        resolution: () => host.resolution?.() ?? "original",
+      });
+    } catch (e) {
+      if (!(e instanceof WebGL2Unavailable)) throw e;
+      return withoutGraphics(host);
+    }
+    // 2,5D-Licht: Gegner und Bosse (die Gegner-Atlanten) als aufgeblasene Körper
+    const textures = new TextureRegistry(host.assets, screen.renderer, enemyNormals);
+    const field = new SpriteBatch(SCREEN_WIDTH, SCREEN_HEIGHT, textures.white.texture);
+    const hud = new SpriteBatch(SCREEN_WIDTH, SCREEN_HEIGHT, textures.white.texture);
+    // 2,5D (Vorgabe) oder flach (`view=flat`, Debug): das Spielfeld als Ebene im Raum
+    const flat = options["view"] === "flat";
+    const view = new PlayfieldView(DOVE_DEPTH, SCREEN_WIDTH, SCREEN_HEIGHT);
+    if (!flat) {
+      field.rounding = false;
+      // Spielfeldpixel → Welt: Ursprung Feldmitte, y nach oben
+      field.object.position.set(-DOVE_DEPTH.width / 2, DOVE_DEPTH.height / 2, 0);
+      field.object.scale.set(1, -1, 1);
+    }
+    field.normals = (t) => textures.normal(t);
+    const batches: {
+      field: SpriteBatch;
+      hud: SpriteBatch;
+      flat: boolean;
+      quality: "low" | "high";
+    } = { field, hud, flat, quality: "high" };
+    const stage = new Stage();
     const audio = host.audio
       ? await DoveAudio.create(host.audio, host.assets).catch((e: unknown) => {
           console.warn("Audio nicht verfügbar:", e);
@@ -122,12 +192,24 @@ const dove: GameModule = {
         if (inputs.length % HASH_INTERVAL === 0) hashes.push(world.hash());
       },
     };
-    const flow = new Flow(env, app.stage, flowOptions);
-    const frame = () => {
-      if (flow.frame()) app.render();
-    };
-    app.ticker.add(frame);
-    app.ticker.start();
+    const flow = new Flow(env, stage, flowOptions);
+    // je Anzeigebild: fällige Ticks, und nur bei geändertem Bild neu zeichnen
+    screen.renderer.setAnimationLoop(() => {
+      if (!flow.frame()) return;
+      // Grafikqualität je Bild (live wie die übrigen Darstellungseinstellungen)
+      batches.quality = frameQuality(host, flat);
+      field.lit = batches.quality === "high";
+      field.begin();
+      hud.begin();
+      stage.draw(batches);
+      field.end();
+      hud.end();
+      if (flat) {
+        screen.render([field.scene, field.camera], [hud.scene, hud.camera]);
+        return;
+      }
+      screen.render([field.scene, view.camera], [hud.scene, hud.camera]);
+    });
     flow.main().catch((e: unknown) => console.error("DOVE-Ablauf abgebrochen:", e));
 
     const ss = spriteSheet(host.assets, "image/ss");
@@ -153,12 +235,14 @@ const dove: GameModule = {
         hashes: [...hashes],
       }),
       dispose() {
-        app.ticker.remove(frame);
+        screen.renderer.setAnimationLoop(null);
         flow.dispose();
         audio?.dispose();
         env.frames.clear();
-        app.destroy({ removeView: false }, { children: true });
+        field.dispose();
+        hud.dispose();
         textures.destroy();
+        screen.destroy();
       },
     };
   },
