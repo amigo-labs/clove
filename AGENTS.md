@@ -184,6 +184,11 @@ The replays are the complete regression net. Breaking these breaks them.
   buffer. Only pin mode turns that on; a screenshot from a script uses Playwright.
 - **The shell environment of a browser script does not carry over** between commands of an
   agent: set `CLOVE_CHROMIUM` in the same command line as `bun run smoke` / `pin:drive`.
+- **Do not force PixiJS or game code into named chunks** (`codeSplitting.groups` in
+  `packages/shell/vite.config.ts`): grouping them, with or without their dependencies,
+  broke the module order at runtime and DoveZ did not start. Only three.js's own two files
+  are grouped. DoveZ's largest chunk is ~117 KB gzip of the 120 KB per-file limit until
+  `remove-pixi`; it stays under it because DoveZ loads its game and debug views lazily.
 - **Code comments and test names are German**, documentation and specs are English.
 
 ## Workflow

@@ -38,7 +38,7 @@ both games become 2.5D. Order is fixed; specs 3–5 are not written yet.
 
 | # | Spec | Size | What | Depends on | Blocked by |
 | - | ---- | ---- | ---- | ---------- | ---------- |
-| 1 | [`dove-threejs-renderer`](dove-threejs-renderer.md) | L | DOVE draws with three.js in a flat view; picture equal to today within a tolerance (the net) | better after `render-checks-in-ci` | — |
+| 1 | [`dove-threejs-renderer`](dove-threejs-renderer.md) | L | DOVE draws with three.js in a flat view; picture equal to today within a tolerance (the net) — **done** (see Done) | better after `render-checks-in-ci` | — |
 | 2 | [`dove-25d-view`](dove-25d-view.md) | L | DOVE in 2.5D: playfield plane, depth layers, parallax, following camera, flat camera as debug URL option | 1 | — |
 | 2b | [`dove-25d-lighting`](dove-25d-lighting.md) | L | DOVE in 2.5D: light, shadow, extruded sprites, „Graphics" quality setting (one optional `GameHost` field) | 2 | — |
 | 3 | `dovez-threejs-renderer` *(not written)* | L | DoveZ draws with three.js in a flat view, same net as 1 (compositor, strip meshes, blur/lens targets, mosaic) | 1 | — |
@@ -54,7 +54,7 @@ that this migration rewrites on purpose (each step rewrites them in its own comm
 
 | Spec | Accepted |
 | ---- | -------- |
-| — | — |
+| [`dove-threejs-renderer`](dove-threejs-renderer.md) | 2026-12-15 |
 
 ## Backlog — gaps not written as specs yet
 
