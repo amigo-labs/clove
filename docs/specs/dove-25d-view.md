@@ -150,20 +150,20 @@ extruded sides.
 
 ## Evidence
 
-Reference commit: —
+Reference commit: `d324c23` (its pictures: `frames --save` of the identical DOVE code at `2a26f54`, taken by its `spec-check`)
 
 | AC    | Test | Status | Commit |
 | ----- | ---- | ------ | ------ |
-| AC-01 |      | open   |        |
-| AC-02 |      | open   |        |
-| AC-03 |      | open   |        |
-| AC-04 |      | open   |        |
-| AC-05 |      | open   |        |
-| AC-06 |      | open   |        |
-| AC-07 |      | open   |        |
-| AC-08 |      | open   |        |
-| AC-09 |      | open   |        |
-| AC-10 |      | open   |        |
+| AC-01 | `packages/three-kit/test/depth.test.ts` „jeder Punkt der Spielfeldebene liegt auf demselben Bildpunkt wie flach“, „hintere Ebenen erscheinen … unverändert“ (red before: the old camera API) | built  |        |
+| AC-02 | `depth.test.ts` „dahinter liegende Punkte rücken zur Bildmitte“ (≥ 5 px at the edges) and `packages/game-dove/test/view25d.test.ts` „8 Schichten je Sprite-Ebene, hinten zuerst und dunkler, die Vorderseiten zuletzt“, „hintere Ebenen zuerst …“ | built  |        |
+| AC-03 | `view25d.test.ts` „Funken und Texte im Feld bekommen keine Seiten“ | built  |        |
+| AC-04 | follows from AC-01 (the plane is drawn as in the flat view); `GameScreen` hands `host.pointer` to the input unchanged, as before | built  |        |
+| AC-05 | `frames --only=dove- --save` now vs. the reference pictures, `frames-compare.ts --suffix=-flat`: all 9 scenes 0.000 % | built  |        |
+| AC-06 | `frames-compare.ts <now> <now> --suffix=-flat --min=1 --max=100`: 3.0 % (dove-11) to 6.2 % (dove-1-hd) per scene | built  |        |
+| AC-07 | `frames-compare.ts --only=dove-1-hud --suffix=-flat --bottom=0.14`: 0.000 % | built  |        |
+| AC-08 | `bun test packages/game-dove` (golden replays), 488 pass; nothing under `test/replays/` changed | built  |        |
+| AC-09 | `bun run build && bun run budget`: 484.7 KB gzip, every file under 120 KB | built  |        |
+| AC-10 | `perf:render --only=dove-` now vs. the reference measurement (flat, same machine): draws per drawn frame 2 / 2 / 2 in both | built  |        |
 | AC-11 | —    | dropped |        |
 
 ## Decisions
@@ -174,5 +174,10 @@ Reference commit: —
   perspective stays identical and the depth comes from extruded sprites and deeper
   background layers (owner, after the first prototype pictures). AC-01 to AC-10 were
   rewritten in place (none was built before), AC-11 dropped.
+- 2026-12-15 (build): `frames.json` holds the 2.5D pictures under the scene names and the
+  flat ones as `…-flat`; the browser scripts got `FRAMES_PORT` so that a second worktree
+  can run them side by side.
+- 2026-12-15 (build): The DOVE pointer needs no mapping: AC-01 makes every pixel of the
+  picture show the playfield pixel under it, as in the flat view.
 - 2026-12-14: The „Graphics" quality setting lives in `dove-25d-lighting`; Low there also
   switches the extruded sides off.
