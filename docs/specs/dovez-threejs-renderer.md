@@ -1,5 +1,5 @@
 ---
-status: todo
+status: implemented
 created: 2026-12-15
 size: L
 design: [Renderer three.js (M9), Rendering, Launcher shell, Optional modernizations — Display]
@@ -70,37 +70,37 @@ cut-scenes and the easter egg are HTML stages of the shell and do not draw in th
 
 ## Acceptance criteria
 
-- [ ] AC-01 (always): DoveZ draws its canvas with three.js and does not depend on PixiJS: no
+- [x] AC-01 (always): DoveZ draws its canvas with three.js and does not depend on PixiJS: no
       module of `packages/game-dovez/src` imports `pixi.js` or `@clove/pixi-kit`, and
       DoveZ's package lists neither as a dependency.
-- [ ] AC-02 (always, local: pinned Chromium): For each DoveZ scene of `bun run frames`, the
+- [x] AC-02 (always, local: pinned Chromium): For each DoveZ scene of `bun run frames`, the
       picture `frames --save` writes differs from the reference picture of the same scene
       in at most 0.5 % of its pixels by more than 8 of 255 in any colour channel; pictures
       of different sizes count as a failure. The reference is the picture saved at the base
       commit; for the three Atlantis scenes (`dovez-atlantis`, `-int`, `-hd`) it is the
       picture saved at the base commit with the copy fix of `## Decisions` applied.
-- [ ] AC-03 (always): DoveZ's golden level replays and death replays and their hashes
+- [x] AC-03 (always): DoveZ's golden level replays and death replays and their hashes
       (`packages/game-dovez/test/replays/levels.json`, `deaths.json`) are unchanged.
-- [ ] AC-04 (always): The built site passes `bun run budget` with the limits in force when
+- [x] AC-04 (always): The built site passes `bun run budget` with the limits in force when
       this spec is built (120 KB gzip per file, 500 KB gzip in total).
-- [ ] AC-05 (always, local: pinned Chromium): In every DoveZ scene of `bun run perf:render`,
+- [x] AC-05 (always, local: pinned Chromium): In every DoveZ scene of `bun run perf:render`,
       run with the default resolution, with `--resolution=xbr` and with `--resolution=hd`,
       the draw calls per drawn frame are at most one more than those measured at the base
       commit on the same machine (room for copies that three.js does as a draw where WebGL
       copied before).
-- [ ] AC-06 (event): When the player leaves DoveZ, then the WebGL context of DoveZ's canvas
+- [x] AC-06 (event): When the player leaves DoveZ, then the WebGL context of DoveZ's canvas
       is lost, and when the level of the definition is opened again afterwards, five times in
       a row, the level is shown each time.
-- [ ] AC-07 (error): If DoveZ cannot create a WebGL2 context on its canvas, then opening
+- [x] AC-07 (error): If DoveZ cannot create a WebGL2 context on its canvas, then opening
       DoveZ shows a note in the player's language (German, English or Russian) that the
       browser does not support the needed graphics, and the player gets back to the
       launcher from it.
-- [ ] AC-08 (state): While pin mode is on, a pin taken in a DoveZ level holds a canvas
+- [x] AC-08 (state): While pin mode is on, a pin taken in a DoveZ level holds a canvas
       picture with more than one colour.
-- [ ] AC-09 (event): When DoveZ is started offline after its game data was installed, then
+- [x] AC-09 (event): When DoveZ is started offline after its game data was installed, then
       its main menu appears with at least its four entries (New, Load, Options, Exit) and the
       level of the definition is shown.
-- [ ] AC-10 (event): When the player pauses a level, then the mosaic tile the game takes
+- [x] AC-10 (event): When the player pauses a level, then the mosaic tile the game takes
       from the canvas (`loading/<n>`, the loading picture's mosaic) is a picture: more than
       one colour and at least 5 % lit pixels. The screens outside the levels (logos,
       cut-scene stage, easter egg) still pass the smoke test's checks (2 %, 20 %, 5 % lit).
@@ -135,22 +135,36 @@ cut-scenes and the easter egg are HTML stages of the shell and do not draw in th
 
 <!-- One bullet per open question; empty means: everything settled, spec-build may start -->
 
+## Summary
+
+> Completed: 2026-12-15
+
+- DoveZ draws with three.js: a small scene layer (`render/gfx.ts`) replaces PixiJS's
+  containers, sprites, strip meshes, labels and render targets; the backbuffer is a render
+  target that is never cleared, presented through `@clove/three-kit`'s screen.
+- `@clove/three-kit` gained the screen resolution for render targets and images without
+  normals; `game-dovez` no longer depends on PixiJS or `@clove/pixi-kit`.
+- Pictures equal to the PixiJS renderer within 0.002 % (Atlantis against the base with the
+  copy fix), draw calls per drawn frame within +1, replays and hashes unchanged.
+- WebGL 2 note in German, English and Russian; context released on leaving; mosaic tiles
+  read back from the render target; `frames.json` rewritten for three.js and Chromium 1259.
+
 ## Evidence
 
 Base commit: `0b26b28` (its `frames --save` pictures and `perf:render` counts, taken in a separate worktree on the same machine)
 
 | AC    | Test | Status | Commit |
 | ----- | ---- | ------ | ------ |
-| AC-01 | `tests/architecture.test.ts` „game-dovez ohne Pixi“ (no module imports Pixi, the package lists neither `pixi.js` nor `@clove/pixi-kit` and lists `@clove/three-kit`) | built  |        |
-| AC-02 | `frames --only=dovez --save` vs. the base: 0.000 % in every scene, `dovez-station` 0.002 %; the three Atlantis scenes 0.000–0.002 % against the base with fresh copy sprites (Decisions) | built  |        |
-| AC-03 | `bun test packages/game-dovez` (level and death replays, 372 pass with `tests/`); nothing under `test/replays/` changed; `replays:cross` green | built  |        |
-| AC-04 | `bun run build && bun run budget`: 306.5 KB gzip in total, every file under 120 KB | built  |        |
-| AC-05 | `perf:render --only=dovez` at the default resolution, `xbr` and `hd` vs. the base: draws per drawn frame at most +0.97 (`dovez-escape`, HD 7.62 → 8.59), most scenes fewer | built  |        |
-| AC-06 | `bun run smoke` „dovez-verlassen: fünfmal verlassen und wieder geöffnet“ (context lost after each leave, level shown each time) | built  |        |
-| AC-07 | `bun run smoke` „ohne-webgl2 dovez lang=de/en/ru“ (title „DoveZ startet nicht“ / „DoveZ cannot start“ / „DoveZ не запускается“, a key returns to the launcher) | built  |        |
-| AC-08 | `pin:drive shoot --url='#/dovez?level=level1-1_skyfight&invincible=1&from=300' --tick=400`: `view.png` 1600 × 1200 with 12 726 colours | built  |        |
-| AC-09 | `bun run smoke` „offline-dovez: Hauptmenü mit 5 Einträgen“, „offline-dovez: Level zu sehen“ | built  |        |
-| AC-10 | `bun run smoke` „dovez-mosaik: Kachel … % hell“ (tile with more than one colour, ≥ 5 % lit), „dovez-intro“, „dovez-cutscene“, „dovez-love“ | built  |        |
+| AC-01 | `tests/architecture.test.ts` „game-dovez ohne Pixi“ › „kein Modul des Spiels importiert Pixi“, „das Paket des Spiels nennt weder pixi.js noch @clove/pixi-kit“ — passed | verified | 14f87b7 |
+| AC-02 | `bun run frames --only=dovez --save` (Chromium 1259, all 14 hashes equal to `frames.json`) vs. the base pictures with `frames-compare.ts`: 0.000 % in 10 scenes, `dovez-station` 0.002 %; the three Atlantis scenes 0.000–0.002 % against the base with the copy fix of `## Decisions`, rebuilt from that one-line patch in a fresh worktree of `0b26b28` (identical to the earlier reference) — passed | verified | 5d79cc6 |
+| AC-03 | `bun run test` (683 pass, 0 fail, level and death replays included), `bun run replays:cross` „Beide Engines treffen jeden Referenz-Hash“; nothing under `packages/game-dovez/test` or `src/sim` changed since `0b26b28` — passed | verified | 14f87b7 |
+| AC-04 | `bun run budget` „Größenbudget eingehalten“: 306.5 KB gzip in 14 files, `index.html` 16.9 KB — passed | verified | 14f87b7 |
+| AC-05 | `perf:render --only=dovez` at the default resolution, `--resolution=xbr` and `--resolution=hd` vs. the base on the same machine: draws per drawn frame at most +0.76 (`dovez-bonus`, HD 10.70 → 11.45) — passed | verified | 14f87b7 |
+| AC-06 | `bun run smoke` „dovez-verlassen: fünfmal verlassen und wieder geöffnet“ — passed | verified | 9b9cc9b |
+| AC-07 | `bun run smoke` „ohne-webgl2 dovez lang=de“, „… lang=en“, „… lang=ru“ — passed | verified | 14f87b7 |
+| AC-08 | `pin:drive shoot --url='#/dovez?level=level1-1_skyfight&invincible=1&from=300' --tick=400`: `view.png` 1600 × 1200 with 12 726 colours — passed | verified | 14f87b7 |
+| AC-09 | `bun run smoke` „offline-dovez: Hauptmenü mit 5 Einträgen“, „offline-dovez: Level zu sehen“ — passed | verified | 77aea03 |
+| AC-10 | `bun run smoke` „dovez-mosaik: Kachel 100.0 % hell“, „dovez-intro: 95.0 % hell“, „dovez-cutscene: 86.3 % hell“, „dovez-love: 98.5 % hell“ — passed | verified | 77aea03 |
 
 ## Decisions
 

@@ -42,9 +42,9 @@ both games become 2.5D. Order is fixed; 5 depends only on 3 and may come before 
 | 2 | [`dove-25d-view`](dove-25d-view.md) | L | DOVE in 2.5D with the perspective unchanged: extruded borders (landscape objects and walls), background layers at depth, flat view as debug URL option — **done** (see Done) | 1 | — |
 | 2b | [`dove-25d-lighting`](dove-25d-lighting.md) | L | DOVE in 2.5D: light, shadow, „Graphics" quality setting (one optional `GameHost` field; Low also drops the extruded sides) — **done** (see Done) | 2 | — |
 | 2c | [`dove-inflated-enemies`](dove-inflated-enemies.md) | S | DOVE in 2.5D: enemies and bosses lit as inflated bodies derived from their sprites (owner's choice over real 3D models, for now) — **done** (see Done) | 2b | — |
-| 3 | [`dovez-threejs-renderer`](dovez-threejs-renderer.md) | L | DoveZ draws with three.js in a flat view, same net as 1 (compositor, strip meshes, blur/lens targets, mosaic) | 1 | — |
+| 3 | [`dovez-threejs-renderer`](dovez-threejs-renderer.md) | L | DoveZ draws with three.js in a flat view, same net as 1 (compositor, strip meshes, blur/lens targets, mosaic) — **done** (see Done) | 1 | — |
 | 4 | [`dovez-25d-view`](dovez-25d-view.md) | L | DoveZ in 2.5D like DOVE (owner: „the same way"): extruded landscape layer, shadows on the background, relief, spheres and inflated bodies under key and explosion light, inside the backbuffer | 2b, 2c, 3 | — |
-| 5 | [`remove-pixi`](remove-pixi.md) | S | PixiJS and `@clove/pixi-kit` leave the repository; the total JS limit goes back from 500 KB to 450 KB; `dispose-resource-check` counts three.js resources | 3 | — |
+| 5 | [`remove-pixi`](remove-pixi.md) | S | PixiJS and `@clove/pixi-kit` leave the repository; the total JS limit goes back from 500 KB to 450 KB; `dispose-resource-check` counts three.js resources — **done** (see Done) | 3 | — |
 
 Consequences for the M9 specs above: `render-checks-in-ci` gates hashes and draw counts
 that this migration rewrites on purpose (each step rewrites them in its own commit);
@@ -59,6 +59,8 @@ that this migration rewrites on purpose (each step rewrites them in its own comm
 | [`dove-25d-view`](dove-25d-view.md) | 2026-12-15 |
 | [`dove-25d-lighting`](dove-25d-lighting.md) | 2026-12-15 |
 | [`dove-inflated-enemies`](dove-inflated-enemies.md) | 2026-12-15 |
+| [`dovez-threejs-renderer`](dovez-threejs-renderer.md) | 2026-12-15 |
+| [`remove-pixi`](remove-pixi.md) | 2026-12-15 |
 
 ## Backlog — gaps not written as specs yet
 

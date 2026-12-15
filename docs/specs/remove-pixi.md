@@ -1,5 +1,5 @@
 ---
-status: todo
+status: implemented
 created: 2026-12-15
 size: S
 design: [Renderer three.js (M9), Launcher shell, Rendering]
@@ -48,20 +48,20 @@ documents that describe PixiJS as current.
 
 ## Acceptance criteria
 
-- [ ] AC-01 (always): The repository has no Pixi references: no module under `packages/` or
+- [x] AC-01 (always): The repository has no Pixi references: no module under `packages/` or
       `scripts/` imports PixiJS, no `package.json` lists it, `bun.lock` holds
       no `pixi.js` or `@pixi/` package, and `packages/pixi-kit` does not exist.
-- [ ] AC-02 (always): The built site contains no PixiJS: no file of the build output holds
+- [x] AC-02 (always): The built site contains no PixiJS: no file of the build output holds
       the string `pixi.js` or PixiJS's version banner, and the launcher, DOVE and DoveZ
       start as before (the smoke test passes).
-- [ ] AC-03 (always): `bun run budget` holds the total JS limit of 450 KB gzip again,
+- [x] AC-03 (always): `bun run budget` holds the total JS limit of 450 KB gzip again,
       every single file under 120 KB gzip and `index.html` under 20 KB.
-- [ ] AC-04 (always): Current-state documents name three.js as the renderer of both games
+- [x] AC-04 (always): Current-state documents name three.js as the renderer of both games
       and do not describe PixiJS or `@clove/pixi-kit` as in use.
-- [ ] AC-05 (always): The import ban of the simulation still names PixiJS and three.js:
+- [x] AC-05 (always): The import ban of the simulation still names PixiJS and three.js:
       the oxlint override for `packages/*/src/sim/**` and the grep of
       `tests/architecture.test.ts` reject a file that imports `pixi.js`.
-- [ ] AC-06 (always): DOVE's and DoveZ's golden replays, level and death hashes are
+- [x] AC-06 (always): DOVE's and DoveZ's golden replays, level and death hashes are
       unchanged, and the `frames` pictures of both games are unchanged (same hashes).
 
 ## Technical notes
@@ -89,16 +89,26 @@ documents that describe PixiJS as current.
 
 <!-- One bullet per open question; empty means: everything settled, spec-build may start -->
 
+## Summary
+
+> Completed: 2026-12-15
+
+- `packages/pixi-kit` and the dependency `pixi.js` are gone; the lockfile holds no PixiJS.
+- The architecture test fails on PixiJS in a `package.json`, the lockfile or an import; the
+  budget script fails on PixiJS in a built chunk; the sim import ban still names it.
+- The total JS limit is back at 450 KB gzip (306.5 KB today).
+- `AGENTS.md`, `README.md` and the design spec name three.js as the renderer of both games.
+
 ## Evidence
 
 | AC    | Test | Status | Commit |
 | ----- | ---- | ------ | ------ |
-| AC-01 | `tests/architecture.test.ts` „ohne PixiJS im Repository“: „kein package.json nennt PixiJS“, „das Lockfile enthält kein PixiJS, packages/pixi-kit gibt es nicht“ (red before `bun install`, green after), „kein Modul unter packages, scripts oder tests importiert PixiJS“ | built  |        |
-| AC-02 | `scripts/budget.ts` fails on `pixi.js`, `PixiJS` or `@pixi/` in a built chunk (CI job `smoke`); `bun run smoke` „Smoke-Test bestanden“ | built  |        |
-| AC-03 | `bun run budget`: limit 450 KB, 306.5 KB gzip in total in 14 files, `index.html` 16.9 KB | built  |        |
-| AC-04 | `AGENTS.md` (stack, layout, rule 4, budget, gotcha), `README.md` (package table, display text), design spec (stack table, tree, `core` boundary, rendering rule, bundle, order, game ownership, display); comments of `frames.ts`, `perf-render.ts`, `budget.ts` | built  |        |
-| AC-05 | `tests/architecture.test.ts` „der Grep erkennt die Verstöße …“ (sample `import { Sprite } from "pixi.js"` → „Pixi-Import“); `.oxlintrc.json` override unchanged | built  |        |
-| AC-06 | `bun test` and `replays:cross` green, nothing under `test/replays/` changed; `bun run frames` (all 34 scenes): „Alle Bilder gleich.“ | built  |        |
+| AC-01 | `tests/architecture.test.ts` „ohne PixiJS im Repository“ › „kein package.json nennt PixiJS“, „das Lockfile enthält kein PixiJS, packages/pixi-kit gibt es nicht“, „kein Modul unter packages, scripts oder tests importiert PixiJS“ — passed | verified | 76e6c59 |
+| AC-02 | `bun run budget` (fails on `pixi.js`, `PixiJS` or `@pixi/` in a built JS file) „Größenbudget eingehalten“; a grep over all of `packages/shell/dist` finds none; `bun run smoke` „Smoke-Test bestanden“ — passed | verified | 76e6c59 |
+| AC-03 | `bun run budget`: limit 450 KB, 306.5 KB gzip in total in 14 files, `index.html` 16.9 KB — passed | verified | 76e6c59 |
+| AC-04 | Review of `AGENTS.md`, `README.md`, the design spec's current-state sections and the comments of `scripts/budget.ts`, `frames.ts`, `perf-render.ts`: three.js named for both games, PixiJS only as removed or banned — passed | verified | b4d06da |
+| AC-05 | `tests/architecture.test.ts` „das Gate erkennt jede verbotene Form“ (sample `import { Sprite } from "pixi.js"` → „Pixi-Import“) — passed; `oxlint` on a probe file `src/sim/*.ts` that imports `pixi.js`: `no-restricted-imports` error | verified | 76e6c59 |
+| AC-06 | `bun run test` and `bun run replays:cross` green, nothing under `test/replays/` changed; `bun run frames` (all 34 scenes, Chromium 1259): „Alle Bilder gleich.“ — passed | verified | 76e6c59 |
 
 ## Decisions
 
