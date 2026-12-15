@@ -1,5 +1,6 @@
 import type { GameUi, UiField, UiValues } from "@clove/core";
 import {
+  GRAPHICS,
   HUD_MODES,
   MOTION_PREFERENCES,
   RESOLUTIONS,
@@ -116,6 +117,18 @@ export function displayFields(c: PageContext): UiField[] {
       value: s.resolution,
       hint: t("resolutionHelp"),
     },
+    {
+      kind: "choice",
+      id: "graphics",
+      label: t("graphics"),
+      options: [
+        { value: "auto", label: t("graphicsAuto") },
+        { value: "low", label: t("graphicsLow") },
+        { value: "high", label: t("graphicsHigh") },
+      ],
+      value: s.graphics,
+      hint: t("graphicsHelp"),
+    },
     ...(softwareRendering()
       ? [{ kind: "info", id: "software", text: t("softwareRendering"), tone: "warn" } as const]
       : []),
@@ -153,6 +166,9 @@ export function applyDisplay(c: PageContext, v: UiValues, changed: string): void
   } else if (changed === "resolution") {
     const resolution = choice(v, "resolution", RESOLUTIONS);
     if (resolution) Object.assign(patch, { resolution });
+  } else if (changed === "graphics") {
+    const graphics = choice(v, "graphics", GRAPHICS);
+    if (graphics) Object.assign(patch, { graphics });
   } else if (changed === "motion") {
     const motion = choice(v, "motion", MOTION_PREFERENCES);
     if (motion) Object.assign(patch, { motion });

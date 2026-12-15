@@ -8,7 +8,13 @@ import { combineKeys, createPadState, padKeys, type PadSnapshot } from "../src/g
 import { hudLayout } from "../src/hud";
 import { keyName } from "../src/keymap";
 import { parseRoute } from "../src/router";
-import { DEFAULT_SETTINGS, loadSettings, reducedMotion, sanitizeSettings } from "../src/settings";
+import {
+  DEFAULT_SETTINGS,
+  graphicsQuality,
+  loadSettings,
+  reducedMotion,
+  sanitizeSettings,
+} from "../src/settings";
 import { collectSaves, restoreSaves, storageFor } from "../src/storage";
 import { TEXTS } from "../src/texts";
 import { NavEdges, SecretMatcher, gateKeys, moveIndex, stageItemCss } from "../src/ui/model";
@@ -69,6 +75,29 @@ describe("Einstellungen", () => {
     expect(sanitizeSettings({ resolution: "xbr" }).resolution).toBe("xbr");
     expect(sanitizeSettings({ resolution: "hd" }).resolution).toBe("hd");
     expect(sanitizeSettings({ resolution: "8k" }).resolution).toBe("original");
+  });
+
+  test("Grafik: Vorgabe Auto, unbekannte Werte lesen sich als Auto", () => {
+    expect(DEFAULT_SETTINGS.graphics).toBe("auto");
+    expect(sanitizeSettings({}).graphics).toBe("auto");
+    expect(sanitizeSettings({ graphics: "low" }).graphics).toBe("low");
+    expect(sanitizeSettings({ graphics: "high" }).graphics).toBe("high");
+    expect(sanitizeSettings({ graphics: "ultra" }).graphics).toBe("auto");
+  });
+
+  test("Grafik: Auto wird ohne Grafikkarte niedrig, sonst und ohne Erkennung hoch", () => {
+    expect(graphicsQuality("auto", true)).toBe("low");
+    expect(graphicsQuality("auto", false)).toBe("high");
+    expect(graphicsQuality("auto", undefined)).toBe("high");
+    expect(graphicsQuality("high", true)).toBe("high");
+    expect(graphicsQuality("low", false)).toBe("low");
+  });
+
+  test("Grafik: Beschriftungen in allen Sprachen der Shell", () => {
+    for (const texts of Object.values(TEXTS)) {
+      for (const key of ["graphics", "graphicsAuto", "graphicsLow", "graphicsHigh", "graphicsHelp"])
+        expect((texts as Record<string, string>)[key]?.length ?? 0).toBeGreaterThan(0);
+    }
   });
 
   test("bewegungsarm: fest an oder aus, sonst nach dem System", () => {

@@ -38,7 +38,14 @@ import { settingsMenu, settingsPage } from "./pages/settingsMenu";
 import { createPointerState } from "./pointer";
 import { createTouchKeys } from "./touchKeys";
 import { parseRoute } from "./router";
-import { loadSettings, reducedMotion, saveSettings, type Settings } from "./settings";
+import {
+  graphicsQuality,
+  loadSettings,
+  reducedMotion,
+  saveSettings,
+  type Settings,
+} from "./settings";
+import { softwareRendering } from "./gpu";
 import { storageFor, webStorage } from "./storage";
 import { TEXTS, type ShellText, type TextKey } from "./texts";
 import { launcherMenu } from "./views/launcher";
@@ -469,6 +476,7 @@ async function startGame(
         rumblePads: () => rumblePads().length,
         scaleMode: () => settings.scale,
         resolution: () => settings.resolution,
+        graphics: () => graphicsQuality(settings.graphics, softwareRendering()),
         hudMode: () => settings.hud,
         autofire: () => settings.autofire,
         // über HTML-Bildschirmen klickt der Zeiger Knöpfe, nicht ins Spiel
