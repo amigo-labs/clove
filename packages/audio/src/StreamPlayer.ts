@@ -9,6 +9,12 @@ export class StreamPlayer {
   private readonly source: MediaElementAudioSourceNode;
   private readonly gain: GainNode;
   private current: string | undefined;
+  /** Der Browser hat das Abspielen ohne Nutzergeste verweigert. */
+  private blocked = false;
+  /** Die erste Geste setzt den Kontext fort (`AudioBus.resume`): dann auch die Musik. */
+  private readonly onState = () => {
+    if (this.blocked && this.context.state === "running") this.start();
+  };
 
   constructor(
     private readonly context: AudioContext,
@@ -20,6 +26,7 @@ export class StreamPlayer {
     this.source = context.createMediaElementSource(this.element);
     this.gain = context.createGain();
     this.source.connect(this.gain).connect(output);
+    context.addEventListener("statechange", this.onState);
   }
 
   /** Spielt `url`; dieselbe URL läuft ungestört weiter. */
@@ -29,11 +36,21 @@ export class StreamPlayer {
     this.current = url;
     this.element.src = url;
     this.element.currentTime = 0;
-    void this.element.play().catch(() => {});
+    this.start();
+  }
+
+  private start(): void {
+    this.blocked = false;
+    const url = this.current;
+    this.element.play().catch((e: unknown) => {
+      const denied = e instanceof Error && e.name === "NotAllowedError";
+      if (denied && url !== undefined && url === this.current) this.blocked = true;
+    });
   }
 
   stop(): void {
     this.current = undefined;
+    this.blocked = false;
     this.element.pause();
     this.element.removeAttribute("src");
     this.element.load();
@@ -53,6 +70,7 @@ export class StreamPlayer {
   }
 
   dispose(): void {
+    this.context.removeEventListener("statechange", this.onState);
     this.stop();
     this.source.disconnect();
     this.gain.disconnect();
