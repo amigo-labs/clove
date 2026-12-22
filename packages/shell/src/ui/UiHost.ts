@@ -25,6 +25,7 @@ import {
   NavEdges,
   SecretMatcher,
   moveIndex,
+  rangeValueAt,
   stageItemCss,
   type NavAction,
   type UiGateState,
@@ -63,7 +64,13 @@ type Resolve = (reply: UiReply) => void;
 
 const FIRST_FOCUS = "button:not([disabled]), input, [data-field], [tabindex='0']";
 
+/** So weit (CSS-Pixel) neben dem Balken eines Reglers zählt ein Klick noch. */
+const METER_SLACK = 10;
+/** Ab diesem Weg (CSS-Pixel) zieht ein Finger den Regler, darunter scrollt oder tippt er. */
+const TOUCH_SLOP = 6;
+
 type KeyField = Extract<UiField, { kind: "key" }>;
+type RangeField = Extract<UiField, { kind: "range" }>;
 
 /** `data-field` des fokussierten Elements (Formularfeld), sonst `undefined`. */
 const focusedField = (): string | undefined =>
@@ -121,13 +128,14 @@ export class UiHost implements GameUi {
   private disposed = false;
   private secret: SecretMatcher | undefined;
   private brandInfo: UiBrand | undefined;
+  /** Zuletzt fokussiertes Element: nach einem Klick ins Leere geht es dort weiter. */
+  private lastFocus: HTMLElement | undefined;
 
   constructor(private readonly o: UiHostOptions) {
     o.mount.append(this.root);
     window.addEventListener("keydown", this.onKey, true);
-    const poll = () => {
-      if (this.open) for (const a of this.edges.next(o.polled())) this.act(a);
-      else this.edges.next(new Set());
+    const poll = (now: number) => {
+      if (this.open) for (const a of this.edges.next(o.polled(), now)) this.act(a);
       this.raf = requestAnimationFrame(poll);
     };
     this.raf = requestAnimationFrame(poll);
@@ -145,6 +153,8 @@ export class UiHost implements GameUi {
   show(screen: UiScreen, signal?: AbortSignal): Promise<UiReply> {
     if (this.disposed) return new Promise(() => undefined);
     this.close({ id: "aborted" });
+    // was den Bildschirm öffnete (Start am Pad, ⏸) oder noch feuert, bedient ihn nicht gleich
+    this.edges.prime(this.o.polled());
     this.generation++;
     return new Promise<UiReply>((resolve) => {
       const view = this.render(screen);
@@ -164,6 +174,10 @@ export class UiHost implements GameUi {
         },
         view.el,
       );
+      this.lastFocus = undefined;
+      frame.addEventListener("focusin", (e) => {
+        if (e.target instanceof HTMLElement) this.lastFocus = e.target;
+      });
       this.root.replaceChildren(frame);
       this.o.frame.dataset["ui"] = screen.over === "level" ? "over" : "page";
       const first = view.initial ?? view.el.querySelector<HTMLElement>(FIRST_FOCUS) ?? undefined;
@@ -201,16 +215,21 @@ export class UiHost implements GameUi {
 
   private readonly onKey = (e: KeyboardEvent): void => {
     const cur = this.open;
-    if (!cur || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (!cur) return;
+    // Kürzel des Browsers bleiben ihm; Strg und Alt allein lassen sich als Taste belegen
+    const chord = e.altKey || e.ctrlKey || e.metaKey;
+    if (chord && !/^(Control|Alt)/.test(e.code)) return;
     if (cur.view.key?.(e)) {
       e.preventDefault();
       e.stopPropagation();
       return;
     }
+    if (chord) return;
     const typing = e.target instanceof HTMLInputElement && e.target.type === "text";
     // belegte Spieltasten (WASD, Feuer) bedienen mit, nur nicht beim Tippen
     const action = NAV_CODES[e.code] ?? (typing ? undefined : this.o.navKeys?.().get(e.code));
-    if (typing && (action === "left" || action === "right" || e.code === "Space")) return;
+    // auch die Ziffern des Nummernblocks sind beim Tippen Zeichen
+    if (typing && (action === "left" || action === "right" || e.key.length === 1)) return;
     if (action) {
       e.preventDefault();
       // gehaltene Enter/Esc (die die Pause öffnete) wiederholen nicht
@@ -227,7 +246,7 @@ export class UiHost implements GameUi {
     const cur = this.open;
     if (!cur) return;
     const items = cur.view.focusables();
-    const focused = items.find((el) => el === document.activeElement);
+    const focused = items.find((el) => el === document.activeElement) ?? this.resume(items);
     if (cur.view.handle?.(action, focused)) return;
     if (action === "back") {
       if (cur.screen.back) this.reply(cur.screen.back);
@@ -244,11 +263,22 @@ export class UiHost implements GameUi {
       cur.view.columns,
     );
     const el = items[next];
-    if (el && el !== focused) {
+    if (el && el !== document.activeElement) {
       el.focus();
       el.scrollIntoView?.({ block: "nearest" });
       cur.screen.sounds?.move?.();
     }
+  }
+
+  /**
+   * Ohne Fokus (Klick ins Leere): der zuletzt gewählte Eintrag, damit Enter nicht den
+   * ersten auslöst. Formularfelder zeichnen sich neu, sie gelten über ihre ID.
+   */
+  private resume(items: readonly HTMLElement[]): HTMLElement | undefined {
+    const last = this.lastFocus;
+    if (!last) return undefined;
+    const field = last.dataset["field"];
+    return items.find((el) => el === last || (field && el.dataset["field"] === field));
   }
 
   dispose(): void {
@@ -433,16 +463,17 @@ export class UiHost implements GameUi {
     let capture: { field: KeyField; row: HTMLElement } | undefined;
     const changed = (id: string) => {
       const next = s.onChange?.({ ...values }, id);
+      const focusedId = focusedField();
       if (next) {
-        const focusedId = focusedField();
         fields = next;
         sync();
-        draw();
-        box
-          .querySelector<HTMLElement>(`[data-field="${focusedId}"]`)
-          ?.focus({ preventScroll: true });
       }
+      // auch ohne neue Felder: der geänderte Wert selbst muss zu sehen sein
+      draw();
+      if (focusedId !== undefined) focusField(focusedId);
     };
+    const focusField = (id: string) =>
+      box.querySelector<HTMLElement>(`[data-field="${id}"]`)?.focus({ preventScroll: true });
     const cycle = (f: Extract<UiField, { kind: "choice" }>, d: number) => {
       const i = f.options.findIndex((o) => o.value === values[f.id]);
       const n = f.options.length;
@@ -450,8 +481,9 @@ export class UiHost implements GameUi {
       s.sounds?.move?.();
       changed(f.id);
     };
-    const step = (f: Extract<UiField, { kind: "range" }>, d: number) => {
-      const v = Math.min(f.max, Math.max(f.min, Number(values[f.id]) + d * f.step));
+    const step = (f: RangeField, d: number) =>
+      setRange(f, Math.min(f.max, Math.max(f.min, Number(values[f.id]) + d * f.step)));
+    const setRange = (f: RangeField, v: number) => {
       if (v === values[f.id]) return;
       values[f.id] = v;
       s.sounds?.move?.();
@@ -464,8 +496,7 @@ export class UiHost implements GameUi {
       values[f.id] = codes.join(" ");
       s.sounds?.select?.();
       changed(f.id);
-      draw();
-      box.querySelector<HTMLElement>(`[data-field="${f.id}"]`)?.focus({ preventScroll: true });
+      focusField(f.id);
     };
     const addKey = (f: KeyField, code: string) => {
       const cur = keyCodes(values[f.id]);
@@ -475,6 +506,10 @@ export class UiHost implements GameUi {
     const removeKey = (f: KeyField, code?: string) => {
       const cur = keyCodes(values[f.id]);
       setKeys(f, code === undefined ? cur.slice(0, -1) : cur.filter((c) => c !== code));
+    };
+    const stopCapture = () => {
+      if (capture) delete capture.row.dataset["capture"];
+      capture = undefined;
     };
     const keyRow = (f: KeyField): HTMLElement => {
       const codes = keyCodes(values[f.id]);
@@ -508,8 +543,13 @@ export class UiHost implements GameUi {
           "data-field": f.id,
           ...(f.warn ? { "data-warn": "" } : {}),
           onclick: () => {
+            stopCapture();
             capture = { field: f, row: el };
             el.dataset["capture"] = "";
+          },
+          // woanders weiter: die nächste Taste gehört nicht mehr diesem Feld
+          onfocusout: () => {
+            if (capture?.row === el) stopCapture();
           },
         },
         h("span", { class: "ui-label" }, f.label),
@@ -522,6 +562,47 @@ export class UiHost implements GameUi {
       );
       return el;
     };
+
+    /** Wert unter dem Zeiger, `undefined` neben dem Balken (beim Ziehen `anywhere`). */
+    const valueAt = (f: RangeField, e: MouseEvent, anywhere = false): number | undefined => {
+      const r = box.querySelector(`[data-field="${f.id}"] meter`)?.getBoundingClientRect();
+      if (!r || r.width <= 0) return undefined;
+      const inside = e.clientX >= r.left - METER_SLACK && e.clientX <= r.right + METER_SLACK;
+      return inside || anywhere ? rangeValueAt(f, (e.clientX - r.left) / r.width) : undefined;
+    };
+    // Regler ziehen: am Kasten, weil sich die Zeilen bei jeder Änderung neu zeichnen
+    let drag: { f: RangeField; id: number; x: number; moved: boolean } | undefined;
+    /** Eben gezogen: der Klick beim Loslassen zählt nicht als eigener. */
+    let dragged = false;
+    const dragTo = (e: PointerEvent) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      if (!drag.moved && Math.abs(e.clientX - drag.x) < TOUCH_SLOP) return;
+      drag.moved = true;
+      const v = valueAt(drag.f, e, true);
+      if (v !== undefined) setRange(drag.f, v);
+    };
+    box.addEventListener("pointerdown", (e) => {
+      dragged = false;
+      if (e.button !== 0 || !(e.target instanceof Element)) return;
+      const id = e.target.closest<HTMLElement>(".ui-range")?.dataset["field"];
+      const f = fields.find((x) => x.id === id);
+      if (f?.kind !== "range" || valueAt(f, e) === undefined) return;
+      drag = { f, id: e.pointerId, x: e.clientX, moved: false };
+    });
+    const dragEnd = (e: PointerEvent) => {
+      if (e.pointerId !== drag?.id) return;
+      dragged = drag.moved;
+      drag = undefined;
+    };
+    window.addEventListener("pointermove", dragTo);
+    window.addEventListener("pointerup", dragEnd);
+    window.addEventListener("pointercancel", dragEnd);
+    // die Anzeige erkannter Pads folgt dem Anstecken
+    const onPads = () => {
+      if (!capture) changed("");
+    };
+    window.addEventListener("gamepadconnected", onPads);
+    window.addEventListener("gamepaddisconnected", onPads);
 
     const row = (f: UiField): Node => {
       if (f.kind === "info")
@@ -541,13 +622,14 @@ export class UiHost implements GameUi {
             type: "button",
             class: "ui-field ui-choice",
             "data-field": f.id,
-            onclick: () => cycle(f, 1),
+            onclick: (e) =>
+              cycle(f, e.target instanceof Element && e.target.closest("[data-prev]") ? -1 : 1),
           },
           label,
           h(
             "span",
             { class: "ui-value" },
-            h("span", { class: "ui-arrow", "aria-hidden": "true" }, "◀"),
+            h("span", { class: "ui-arrow", "aria-hidden": "true", "data-prev": true }, "◀"),
             h("span", {}, current?.label ?? ""),
             h("span", { class: "ui-arrow", "aria-hidden": "true" }, "▶"),
           ),
@@ -562,7 +644,13 @@ export class UiHost implements GameUi {
           type: "button",
           class: "ui-field ui-range",
           "data-field": f.id,
-          onclick: () => step(f, 1),
+          onclick: (e) => {
+            if (dragged) return;
+            // Zeiger auf dem Balken: dorthin; Enter und Klick daneben: eine Stufe mehr
+            const v = e instanceof MouseEvent && e.detail > 0 ? valueAt(f, e) : undefined;
+            if (v === undefined) step(f, 1);
+            else setRange(f, v);
+          },
         },
         label,
         h(
@@ -575,6 +663,7 @@ export class UiHost implements GameUi {
       return b;
     };
     const draw = () => {
+      stopCapture();
       const out: Node[] = [];
       let group: string | undefined;
       for (const f of fields) {
@@ -630,13 +719,18 @@ export class UiHost implements GameUi {
           return true;
         }
         if (e.repeat) return true;
-        const { field, row: captured } = capture;
-        capture = undefined;
-        delete captured.dataset["capture"];
+        const { field } = capture;
+        stopCapture();
         if (e.code === "Backspace" || e.code === "Delete") removeKey(field);
         else if (e.code !== "Escape" && (s.acceptKey?.(e.code) ?? true)) addKey(field, e.code);
-        else draw();
         return true;
+      },
+      stop: () => {
+        window.removeEventListener("pointermove", dragTo);
+        window.removeEventListener("pointerup", dragEnd);
+        window.removeEventListener("pointercancel", dragEnd);
+        window.removeEventListener("gamepadconnected", onPads);
+        window.removeEventListener("gamepaddisconnected", onPads);
       },
     };
   }
@@ -652,11 +746,12 @@ export class UiHost implements GameUi {
     const el = this.panel(s, scroller, h("div", { class: "ui-actions" }, done));
     let raf = 0;
     let end: ReturnType<typeof setTimeout> | undefined;
+    /** Stelle des selbst laufenden Textes; hoch/runter verschiebt sie. */
+    let pos = 0;
     if (s.scroll !== "manual") {
       const speed = s.scroll.pxPerSecond;
       el.dataset["auto"] = "";
       let last = performance.now();
-      let pos = 0;
       const tick = (now: number) => {
         pos += (speed * (now - last)) / 1000;
         last = now;
@@ -673,7 +768,9 @@ export class UiHost implements GameUi {
       initial: done,
       handle: (action) => {
         if (action !== "up" && action !== "down") return false;
-        scroller.scrollBy({ top: action === "up" ? -48 : 48 });
+        const d = action === "up" ? -48 : 48;
+        pos = Math.max(0, pos + d);
+        if (s.scroll === "manual") scroller.scrollBy({ top: d });
         return true;
       },
       stop: () => {
@@ -812,13 +909,13 @@ export class UiHost implements GameUi {
       focusables: () => [],
       initial: el,
       key: (e) => {
-        if (s.until !== "any" || e.repeat) return false;
+        if (s.until !== "any" || e.repeat || e.altKey || e.ctrlKey || e.metaKey) return false;
         if (ready()) this.reply("ok");
         return true;
       },
       handle: (action) => {
-        if (s.until === "progress") return true;
         if (action === "back" && s.back) return false;
+        if (s.until === "progress") return true;
         if ((action === "ok" || action === "back") && ready()) this.reply("ok");
         return true;
       },

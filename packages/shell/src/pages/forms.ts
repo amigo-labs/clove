@@ -186,7 +186,10 @@ export async function displayPage(ui: GameUi, c: PageContext): Promise<void> {
     fields: displayFields(c),
     actions: [{ id: "back", label: t("back") }],
     back: "back",
-    onChange: (v, changed) => applyDisplay(c, v, changed),
+    onChange: (v, changed) => {
+      applyDisplay(c, v, changed);
+      return displayFields(c);
+    },
   });
 }
 

@@ -453,6 +453,113 @@ async function playDoveZMenu(page: Page, label: string): Promise<number> {
 }
 
 /**
+ * Bedienung der HTML-Bildschirme, die nur ein Browser zeigt: Zeiger auf Reglern und
+ * Pfeilen, Strg als belegte Taste, höchstens ein Tastenfeld in Aufnahme, Ziffernblock im
+ * Namensfeld, die Seite „Darstellung“ im Spiel zeigt den neuen Wert.
+ */
+async function checkInputs(page: Page, label: string): Promise<void> {
+  const value = (id: string) => page.locator(`[data-field="${id}"] .ui-value`).innerText();
+  const expect = (what: string, got: string, ok: boolean) => {
+    if (!ok) failures.push(`${label}: ${what} (${got.replaceAll("\n", " ")})`);
+  };
+  await page.goto(`${ORIGIN}/#/settings`);
+  const meter = page.locator('[data-field="music"] meter');
+  const box = await meter.boundingBox();
+  if (!box) throw new Error(`${label}: kein Regler`);
+  await meter.click({ position: { x: box.width / 2, y: 4 } });
+  expect("Klick auf die Reglermitte", await value("music"), (await value("music")).includes("50"));
+  await page.mouse.move(box.x + box.width / 2, box.y + 4);
+  await page.mouse.down();
+  await page.mouse.move(box.x - 60, box.y + 4, { steps: 4 });
+  await page.mouse.up();
+  expect("Regler nach links gezogen", await value("music"), /(^|\s)0 %/.test(await value("music")));
+  await page.locator('[data-field="graphics"] .ui-arrow').first().click();
+  expect("◀ geht zurück", await value("graphics"), (await value("graphics")).includes("high"));
+  await page.locator(action("keys:dove")).click();
+  await page.locator('[data-field="key:faster"] .ui-label').click();
+  await page.locator('[data-field="key:swap"] .ui-label').click();
+  const capturing = await page.locator("[data-capture]").count();
+  expect("ein Feld in Aufnahme", String(capturing), capturing === 1);
+  await page.keyboard.press("ControlLeft");
+  expect("Strg belegt", await value("key:swap"), (await value("key:swap")).includes("Ctrl"));
+
+  await page.goto(`${ORIGIN}/#/dove?screen=highscore&nosound`);
+  // Ziffern liefert Playwright auf dem Nummernblock nur mit Umschalt (sonst Pfeile)
+  const name = page.locator(".ui-text");
+  await name.waitFor();
+  for (const k of ["KeyA", "Shift+Numpad8", "Shift+Numpad2", "Shift+Numpad4"])
+    await page.keyboard.press(k);
+  const typed = (await name.count()) > 0 ? await name.inputValue() : "—";
+  expect("Ziffernblock im Namen", typed, typed === "a824");
+
+  await page.goto(`${ORIGIN}/#/dove?screen=options&nosound`);
+  await page.locator(action("display")).click();
+  await page.locator('[data-field="scanlines"]').click();
+  expect("Rasterlinien an", await value("scanlines"), (await value("scanlines")).includes("on"));
+  console.log(`${label}: Regler, Pfeile, Tastenaufnahme, Namensfeld und Darstellung bedient`);
+}
+
+/**
+ * Pause mit gehaltenem Start (Pad) bzw. ⏸ (Touch): sie bleibt offen, bis eine neue Taste
+ * kommt, und öffnet sich auch beim zweiten Mal.
+ */
+async function checkHeldPause(browser: Browser, how: "pad" | "touch"): Promise<void> {
+  const label = `pause-${how}`;
+  const context = await browser.newContext({
+    viewport: { width: 800, height: 400 },
+    ...(how === "touch" ? { hasTouch: true, isMobile: true } : {}),
+  });
+  const page = await context.newPage();
+  watch(page, label);
+  await page.addInitScript(() => {
+    const pressed = new Set<number>();
+    Object.assign(window, { padPressed: pressed });
+    const buttons = () => Array.from({ length: 17 }, (_, i) => ({ pressed: pressed.has(i) }));
+    navigator.getGamepads = () =>
+      [{ mapping: "standard", id: "test", axes: [0, 0], buttons: buttons() }] as never;
+  });
+  await page.goto(`${ORIGIN}/${DOVE_LEVEL}`);
+  await page.waitForSelector(".hud:not([hidden])", { timeout: 60_000 });
+  const pad = (button: number, down: boolean) =>
+    page.evaluate(
+      ([b, d]) => {
+        const p = (window as unknown as { padPressed: Set<number> }).padPressed;
+        if (d) p.add(b as number);
+        else p.delete(b as number);
+      },
+      [button, down] as const,
+    );
+  const cdp = await context.newCDPSession(page);
+  const key = await page.locator(".touch-key.back").boundingBox();
+  const hold = async (down: boolean) => {
+    if (how === "pad") return pad(9, down);
+    const points = down && key ? [{ x: key.x + key.width / 2, y: key.y + key.height / 2 }] : [];
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: down ? "touchStart" : "touchEnd",
+      touchPoints: points,
+    });
+  };
+  const pause = page.locator(".ui-screen[data-kind=menu]");
+  for (const round of [1, 2]) {
+    await hold(true);
+    await pause.waitFor({ timeout: 10_000 }).catch(() => undefined);
+    await page.waitForTimeout(500);
+    const open = await pause.count();
+    await hold(false);
+    if (open !== 1) failures.push(`${label}: Pause schließt sich von selbst (Runde ${round})`);
+    else {
+      const resume = pause.locator('.ui-item[data-id="resume"]');
+      // ein Mausklick blendete die Touch-Tasten aus
+      await (how === "touch" ? resume.tap() : resume.click());
+    }
+    await pause.waitFor({ state: "detached", timeout: 10_000 });
+    await page.waitForTimeout(300);
+  }
+  console.log(`${label}: zweimal mit gehaltener Taste geöffnet`);
+  await context.close();
+}
+
+/**
  * Telefon im Hochformat (Touch ist die erste Eingabe): der Launcher erklärt die
  * Touch-Steuerung, die Tastenübersicht läuft nicht aus der Karte, Einträge sind
  * mindestens 44 CSS-Pixel hoch; im Level stehen die Touch-Tasten von Anfang an da,
@@ -530,6 +637,13 @@ try {
   await playDove(cold, "kalt");
   await checkDoveMenus(cold, "dove-menü");
   await cold.close();
+
+  const inputs = await browser.newPage({ viewport: { width: 1000, height: 700 } });
+  watch(inputs, "bedienung");
+  await checkInputs(inputs, "bedienung");
+  await inputs.close();
+  await checkHeldPause(browser, "pad");
+  await checkHeldPause(browser, "touch");
 
   // 1a00. DOVE verlassen und wieder öffnen; ohne WebGL2 ein Hinweis
   const leave = await browser.newPage({ viewport: { width: 640, height: 480 } });

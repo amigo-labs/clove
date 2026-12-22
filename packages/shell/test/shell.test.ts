@@ -21,7 +21,15 @@ import { applyDisplay, displayFields } from "../src/pages/forms";
 import type { PageContext } from "../src/pages/context";
 import { collectSaves, restoreSaves, storageFor } from "../src/storage";
 import { TEXTS } from "../src/texts";
-import { NavEdges, SecretMatcher, gateKeys, moveIndex, stageItemCss } from "../src/ui/model";
+import { createKeyState } from "../src/keys";
+import {
+  NavEdges,
+  SecretMatcher,
+  gateKeys,
+  moveIndex,
+  rangeValueAt,
+  stageItemCss,
+} from "../src/ui/model";
 
 describe("Routing", () => {
   const games = new Set(["dove"]);
@@ -209,6 +217,25 @@ describe("Spielstände", () => {
       "clove:dove:config": "neu",
       "clove:dovez:save": "bleibt",
     });
+  });
+
+  test("Scheitert der Import mittendrin, stehen die alten Stände wieder da", () => {
+    const before = { "clove:dove:config": "alt", "clove:dove:highscores": "liste" };
+    const s = fakeStorage(before);
+    const full = {
+      ...s,
+      get length() {
+        return s.map.size;
+      },
+      setItem(k: string, v: string) {
+        if (v === "zu groß") throw new Error("QuotaExceededError");
+        s.setItem(k, v);
+      },
+    };
+    expect(() => restoreSaves(full, { dove: { config: "neu", highscores: "zu groß" } })).toThrow(
+      "QuotaExceededError",
+    );
+    expect(Object.fromEntries(s.map)).toEqual(before);
   });
 
   test("storageFor schreibt mit Präfix und überlebt fehlenden Speicher", () => {
@@ -468,6 +495,17 @@ describe("HTML-Bildschirme", () => {
     expect(moveIndex(0, 0, "down")).toBe(-1);
   });
 
+  test("Raster mit unvollständiger letzter Zeile: hoch/runter bleibt in der Spalte", () => {
+    // 22 Einträge in 3 Spalten (Speicherbildschirm von DoveZ): die letzte Zeile hat nur einen
+    expect(moveIndex(20, 22, "down", 3)).toBe(2);
+    expect(moveIndex(18, 22, "down", 3)).toBe(21);
+    expect(moveIndex(21, 22, "down", 3)).toBe(0);
+    expect(moveIndex(2, 22, "up", 3)).toBe(20);
+    expect(moveIndex(0, 22, "up", 3)).toBe(21);
+    // eine Zeile (Ja/Nein): hoch und runter ändern nichts
+    expect(moveIndex(1, 2, "down", 2)).toBe(1);
+  });
+
   test("Tippfolge und Kanten von Pad/Touch", () => {
     const secret = new SecretMatcher({ lov: "love" });
     expect(["x", "L", "o"].map((c) => secret.feed(c))).toEqual([undefined, undefined, undefined]);
@@ -478,6 +516,52 @@ describe("HTML-Bildschirme", () => {
     expect(edges.next(new Set(["ArrowDown", "Enter"]))).toEqual(["ok"]);
     expect(edges.next(new Set())).toEqual([]);
     expect(edges.next(new Set(["Escape", "KeyQ"]))).toEqual(["back"]);
+  });
+
+  test("Was beim Öffnen gehalten ist, zählt erst nach dem Loslassen", () => {
+    // Start am Pad bzw. ⏸ öffnet die Pause und ist dabei noch gedrückt
+    const edges = new NavEdges();
+    edges.prime(new Set(["Enter", "ArrowDown"]));
+    expect(edges.next(new Set(["Enter", "ArrowDown"]), 0)).toEqual([]);
+    expect(edges.next(new Set(["Enter", "ArrowDown"]), 5000)).toEqual([]);
+    expect(edges.next(new Set(), 5010)).toEqual([]);
+    expect(edges.next(new Set(["Enter"]), 5020)).toEqual(["ok"]);
+  });
+
+  test("Gehaltene Richtungen wiederholen sich, Bestätigen und Zurück nicht", () => {
+    const edges = new NavEdges();
+    const held = new Set(["ArrowRight", "Enter", "Escape"]);
+    expect(edges.next(held, 0)).toEqual(["right", "ok", "back"]);
+    expect(edges.next(held, 300)).toEqual([]);
+    expect(edges.next(held, 400)).toEqual(["right"]);
+    expect(edges.next(held, 420)).toEqual([]);
+    expect(edges.next(held, 500)).toEqual(["right"]);
+    expect(edges.next(new Set(), 510)).toEqual([]);
+    expect(edges.next(new Set(["ArrowRight"]), 520)).toEqual(["right"]);
+    expect(edges.next(new Set(["ArrowRight"]), 620)).toEqual([]);
+  });
+
+  test("Regler: der Ort des Zeigers wird zum Wert auf einer Stufe", () => {
+    const f = { min: 0, max: 100, step: 5 };
+    expect(rangeValueAt(f, 0)).toBe(0);
+    expect(rangeValueAt(f, 0.51)).toBe(50);
+    expect(rangeValueAt(f, 1.3)).toBe(100);
+    expect(rangeValueAt(f, -1)).toBe(0);
+    expect(rangeValueAt({ min: 500, max: 10000, step: 500 }, 0.5)).toBe(5500);
+  });
+});
+
+describe("Tastatur", () => {
+  test("Loslassen von Cmd lässt auch Tasten los, deren Loslassen macOS verschweigt", () => {
+    const target = new EventTarget();
+    const keys = createKeyState(target as unknown as Window);
+    const send = (type: string, code: string) =>
+      target.dispatchEvent(Object.assign(new Event(type), { code }));
+    send("keydown", "MetaLeft");
+    send("keydown", "KeyC");
+    expect(keys.isDown("KeyC")).toBe(true);
+    send("keyup", "MetaLeft");
+    expect(keys.isDown("KeyC")).toBe(false);
   });
 });
 

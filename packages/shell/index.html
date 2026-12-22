@@ -521,6 +521,9 @@
       .controls-sheet td {
         white-space: nowrap;
       }
+      .controls-sheet tbody :is(th, td) {
+        vertical-align: middle;
+      }
       .controls-sheet thead th,
       .ui-table th {
         text-align: left;
@@ -727,6 +730,9 @@
         font: inherit;
         cursor: pointer;
       }
+      .ui-field {
+        align-items: center;
+      }
       .ui-items[data-grid] .ui-item {
         padding: 0.35rem 0.5rem;
         font-size: 0.85rem;
@@ -807,12 +813,25 @@
         gap: 0.5rem;
         align-items: center;
       }
+      /* Trefferfläche größer als das Zeichen, ohne die Zeile zu verändern */
       .ui-arrow {
         opacity: 0.6;
         font-size: 0.8em;
+        padding: 0.8em;
+        margin: -0.8em;
+      }
+      .ui-arrow:hover {
+        opacity: 1;
       }
       .ui-value meter {
-        width: 6rem;
+        width: 8rem;
+        cursor: ew-resize;
+      }
+      /* waagerecht zieht ein Finger den Regler, senkrecht scrollt er die Seite */
+      .ui-range {
+        touch-action: pan-y;
+        user-select: none;
+        -webkit-user-select: none;
       }
       .ui-range-text {
         min-width: 3.5em;

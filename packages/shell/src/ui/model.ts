@@ -63,8 +63,22 @@ export function moveIndex(
   if (index < 0) return dir === "up" || dir === "left" ? count - 1 : 0;
   const cols = Math.max(1, columns);
   if (cols === 1 && (dir === "left" || dir === "right")) return index;
-  const step = dir === "up" ? -cols : dir === "down" ? cols : dir === "left" ? -1 : 1;
-  return (((index + step) % count) + count) % count;
+  if (dir === "left") return (index + count - 1) % count;
+  if (dir === "right") return (index + 1) % count;
+  // hoch/runter bleibt in der Spalte, auch wenn die letzte Zeile nicht voll ist
+  const col = index % cols;
+  if (dir === "down") return index + cols < count ? index + cols : col;
+  if (index >= cols) return index - cols;
+  return col + cols * Math.floor((count - 1 - col) / cols);
+}
+
+/** Wert eines Reglers an der Stelle `share` (0…1) seines Balkens, auf eine Stufe gerundet. */
+export function rangeValueAt(
+  f: { readonly min: number; readonly max: number; readonly step: number },
+  share: number,
+): number {
+  const steps = Math.round((Math.max(0, Math.min(1, share)) * (f.max - f.min)) / f.step);
+  return Math.min(f.max, f.min + steps * f.step);
 }
 
 /** Erkennt Tippfolgen (z. B. „lov“) aus einzelnen Buchstaben; liefert die zugehörige ID. */
@@ -89,15 +103,38 @@ export class SecretMatcher {
   }
 }
 
-/** Neu gedrückte Navigationscodes einer gepollten Quelle (Pad, Touch-Tasten). */
+/** Gehaltene Richtung: erste Wiederholung und Abstand der weiteren (ms), etwa wie die Tastatur. */
+const REPEAT_DELAY = 400;
+const REPEAT_INTERVAL = 90;
+
+/**
+ * Neu gedrückte Navigationscodes einer gepollten Quelle (Pad, Touch-Tasten); mit `now`
+ * wiederholen sich gehaltene Richtungen wie auf der Tastatur.
+ */
 export class NavEdges {
   private prev = new Set<string>();
+  private readonly repeatAt = new Map<string, number>();
 
-  next(down: ReadonlySet<string>): NavAction[] {
+  /** Was jetzt gehalten ist, gilt als schon gemeldet: es zählt erst nach dem Loslassen. */
+  prime(down: ReadonlySet<string>): void {
+    this.prev = new Set(down);
+    this.repeatAt.clear();
+  }
+
+  next(down: ReadonlySet<string>, now?: number): NavAction[] {
     const out: NavAction[] = [];
+    for (const code of this.repeatAt.keys()) if (!down.has(code)) this.repeatAt.delete(code);
     for (const code of down) {
       const action = NAV_CODES[code];
-      if (action && !this.prev.has(code)) out.push(action);
+      if (!action) continue;
+      if (!this.prev.has(code)) {
+        out.push(action);
+        if (now !== undefined && action !== "ok" && action !== "back")
+          this.repeatAt.set(code, now + REPEAT_DELAY);
+      } else if (now !== undefined && now >= (this.repeatAt.get(code) ?? Infinity)) {
+        out.push(action);
+        this.repeatAt.set(code, now + REPEAT_INTERVAL);
+      }
     }
     this.prev = new Set(down);
     return out;

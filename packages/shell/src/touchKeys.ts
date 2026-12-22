@@ -23,6 +23,8 @@ export function createTouchKeys(
   t: ShellText,
 ): KeyState & { dispose(): void } {
   const down = new Set<string>();
+  /** Welcher Finger welche Taste hält. */
+  const fingers = new Map<number, string>();
   const ac = new AbortController();
   const signal = ac.signal;
   const button = (label: string, code: string, cls: string, aria?: string) => {
@@ -31,12 +33,10 @@ export function createTouchKeys(
     const press = (e: PointerEvent) => {
       e.preventDefault();
       down.add(code);
+      fingers.set(e.pointerId, code);
       b.setPointerCapture?.(e.pointerId);
     };
-    const release = () => down.delete(code);
     b.addEventListener("pointerdown", press, { signal });
-    b.addEventListener("pointerup", release, { signal });
-    b.addEventListener("pointercancel", release, { signal });
     b.addEventListener("contextmenu", (e) => e.preventDefault(), { signal });
     return b;
   };
@@ -57,7 +57,23 @@ export function createTouchKeys(
     },
     { signal, capture: true },
   );
-  window.addEventListener("blur", () => down.clear(), { signal });
+  // am Fenster: ⏸ öffnet die Pause und blendet die Tasten aus, der Finger hebt erst danach ab
+  const release = (e: PointerEvent) => {
+    const code = fingers.get(e.pointerId);
+    if (code === undefined) return;
+    fingers.delete(e.pointerId);
+    if (![...fingers.values()].includes(code)) down.delete(code);
+  };
+  window.addEventListener("pointerup", release, { signal, capture: true });
+  window.addEventListener("pointercancel", release, { signal, capture: true });
+  window.addEventListener(
+    "blur",
+    () => {
+      down.clear();
+      fingers.clear();
+    },
+    { signal },
+  );
   return {
     isDown: (code) => down.has(code),
     dispose() {
