@@ -57,8 +57,8 @@ export function createPointerState(
     locate(e);
   };
   const onDown = (e: PointerEvent) => {
-    // Knöpfe im Overlay (Vollbild, Touch-Tasten) bedienen sich selbst
-    if (e.target instanceof Element && e.target.closest("button")) return;
+    // Knöpfe im Overlay (Vollbild, Touch-Tasten) und der Joystick bedienen sich selbst
+    if (e.target instanceof Element && e.target.closest("button, .touch-stick")) return;
     if (e.pointerType === "touch") {
       e.preventDefault();
       kind = "touch";

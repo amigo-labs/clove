@@ -454,7 +454,7 @@ async function startGame(
     s.root.dataset["game"] = id;
     screen.replaceChildren(s.root);
     const pointer = createPointerState(canvas, s.root);
-    const touch = createTouchKeys(s.root, s.layer, t);
+    const touch = createTouchKeys(s.root, s.layer, t, GAMES[id]?.keys?.actions);
     s.onDispose(() => {
       pointer.dispose();
       touch.dispose();

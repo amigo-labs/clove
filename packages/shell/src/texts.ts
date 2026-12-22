@@ -81,8 +81,11 @@ const DE = {
   pointerHelp:
     "Maus: das Schiff folgt dem Zeiger, links Feuer, rechts Beam, Rad Tempo (DOVE) bzw. Waffenwechsel (DoveZ). Touch: Finger ziehen lenkt und feuert, zweiter Finger lädt den Beam. Pfeiltasten übernehmen jederzeit.",
   touchBack: "Zurück / Pause",
+  touchFire: "Feuer",
+  touchTurn: "Waffe umdrehen (vorn/hinten)",
+  touchBeam: "Beam",
   touchHelp:
-    "Touch: Finger ziehen lenkt und feuert, ein zweiter Finger lädt den Beam. Die Tasten am unteren Rand bedienen Menüs und Pause.",
+    "Touch: der Joystick links lenkt, rechts liegen Feuer, Beam, ⇄ (Waffe umdrehen), OK und Pause. Oder den Finger übers Spielbild ziehen: das lenkt und feuert, ein zweiter Finger lädt den Beam.",
   rotateHint: "Gerät drehen für ein größeres Bild",
   hud: "Anzeige (HUD)",
   hudModern: "modern (neben dem Spielfeld, mit Boss-Balken)",
@@ -221,8 +224,11 @@ export const TEXTS: Readonly<Record<Locale, Dictionary<TextKey>>> = {
     pointerHelp:
       "Mouse: the ship follows the pointer, left fires, right charges the beam, wheel changes speed (DOVE) or weapon (DoveZ). Touch: drag to steer and fire, a second finger charges the beam. Arrow keys take over at any time.",
     touchBack: "Back / pause",
+    touchFire: "Fire",
+    touchTurn: "Turn weapon (front/back)",
+    touchBeam: "Beam",
     touchHelp:
-      "Touch: drag to steer and fire, a second finger charges the beam. The buttons at the bottom edge work the menus and pause.",
+      "Touch: the joystick on the left steers; fire, beam, ⇄ (turn weapon), OK and pause are on the right. Or drag across the picture to steer and fire, a second finger charges the beam.",
     rotateHint: "Rotate your device for a larger picture",
     hud: "HUD",
     hudModern: "modern (beside the play field, with boss bar)",
@@ -355,8 +361,11 @@ export const TEXTS: Readonly<Record<Locale, Dictionary<TextKey>>> = {
     pointerHelp:
       "Мышь: корабль следует за указателем, левая кнопка — огонь, правая — луч, колесо — скорость (DOVE) или смена оружия (DoveZ). Касание: ведите пальцем для движения и огня, второй палец заряжает луч. Стрелки перехватывают управление в любой момент.",
     touchBack: "Назад / пауза",
+    touchFire: "Огонь",
+    touchTurn: "Развернуть оружие (вперёд/назад)",
+    touchBeam: "Луч",
     touchHelp:
-      "Касание: ведите пальцем для движения и огня, второй палец заряжает луч. Кнопки у нижнего края управляют меню и паузой.",
+      "Касание: джойстик слева управляет кораблём, справа — огонь, луч, ⇄ (развернуть оружие), OK и пауза. Или ведите пальцем по экрану игры: движение и огонь, второй палец заряжает луч.",
     rotateHint: "Поверните устройство — изображение станет крупнее",
     hud: "Интерфейс (HUD)",
     hudModern: "современный (рядом с полем, с полосой босса)",

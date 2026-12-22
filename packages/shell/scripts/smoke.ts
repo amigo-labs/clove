@@ -602,7 +602,7 @@ async function checkPhone(browser: Browser): Promise<void> {
     timeout: 60_000,
   });
   const level = await page.evaluate(() => {
-    const keys = [...document.querySelectorAll(".touch-key")]
+    const keys = [...document.querySelectorAll(".touch-key, .touch-stick")]
       .map((e) => e.getBoundingClientRect())
       .filter((r) => r.width > 0);
     const hint = document.querySelector(".rotate-hint");
@@ -616,14 +616,42 @@ async function checkPhone(browser: Browser): Promise<void> {
     };
   });
   console.log(
-    `telefon: ${level.keys} Touch-Tasten ab y ${level.keysTop}, HUD bis ${level.hudBottom}, Dreh-Hinweis ${level.hint ? "ja" : "nein"}`,
+    `telefon: ${level.keys} Touch-Elemente ab y ${level.keysTop}, HUD bis ${level.hudBottom}, Dreh-Hinweis ${level.hint ? "ja" : "nein"}`,
   );
   if (level.keys !== 6)
-    failures.push(`telefon: ${level.keys} statt 6 Touch-Tasten vor der ersten Berührung`);
+    failures.push(
+      `telefon: ${level.keys} statt 6 Touch-Elemente (Joystick und fünf Tasten) vor der ersten Berührung`,
+    );
   if (level.keysTop < level.hudBottom) failures.push("telefon: Touch-Tasten liegen über dem HUD");
   if (!level.hint) failures.push("telefon: Hinweis aufs Querformat fehlt");
   if (level.fullscreen < 44)
     failures.push(`telefon: Vollbild-Knopf nur ${level.fullscreen} px hoch`);
+
+  // Joystick: der Knopf folgt dem Daumen und springt beim Loslassen in die Mitte
+  const cdp = await context.newCDPSession(page);
+  const box = await page.locator(".touch-stick").boundingBox();
+  const knob = () =>
+    page.evaluate(() => {
+      const r = document.querySelector(".touch-knob")?.getBoundingClientRect();
+      const s = document.querySelector(".touch-stick")?.getBoundingClientRect();
+      return r && s ? Math.round(r.left + r.width / 2 - s.left - s.width / 2) : NaN;
+    });
+  const thumb = (type: "touchStart" | "touchMove" | "touchEnd", dx = 0) =>
+    cdp.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints:
+        type === "touchEnd" || !box
+          ? []
+          : [{ x: box.x + box.width / 2 + dx, y: box.y + box.height / 2 }],
+    });
+  await thumb("touchStart");
+  await thumb("touchMove", 40);
+  const held = await knob();
+  await thumb("touchEnd");
+  const released = await knob();
+  console.log(`telefon: Joystick-Knopf gehalten bei ${held} px, danach ${released} px`);
+  if (held !== 40 || released !== 0)
+    failures.push(`telefon: Joystick-Knopf bei ${held} px (soll 40), danach ${released} px`);
   await context.close();
 }
 

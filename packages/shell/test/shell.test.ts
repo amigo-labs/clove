@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { resolveBindings, translator } from "@clove/core";
 import { DOVE_CONTROLS, DOVE_GAMEPAD } from "@clove/game-dove/controls";
 import { KEY_LAYOUT as DOVE_KEYS } from "@clove/game-dove/keys";
+import { KEY_LAYOUT as DOVEZ_KEYS } from "@clove/game-dovez/keys";
 import { DOVEZ_GAMEPAD, DOVEZ_PADS, dovezControls } from "@clove/game-dovez/controls";
 import { controlsTables, padButtons } from "../src/controls";
 import { combineKeys, createPadState, padKeys, type PadSnapshot } from "../src/gamepad";
@@ -22,6 +23,7 @@ import type { PageContext } from "../src/pages/context";
 import { collectSaves, restoreSaves, storageFor } from "../src/storage";
 import { TEXTS } from "../src/texts";
 import { createKeyState } from "../src/keys";
+import { stickCodes, touchWeapons } from "../src/touchKeys";
 import {
   NavEdges,
   SecretMatcher,
@@ -30,6 +32,37 @@ import {
   rangeValueAt,
   stageItemCss,
 } from "../src/ui/model";
+
+/** Joystick mit Radius 60, um `len` in Richtung `deg` ausgelenkt (0° rechts, 90° unten). */
+const at = (deg: number, len: number) =>
+  stickCodes(Math.cos((deg * Math.PI) / 180) * len, Math.sin((deg * Math.PI) / 180) * len, 60);
+
+describe("Touch-Joystick", () => {
+  test("Waffentasten beider Spiele: Feuer, Beam und Umdrehen", () => {
+    expect(touchWeapons(DOVE_KEYS.actions)).toEqual({ fire: "KeyS", beam: "KeyA", turn: "KeyD" });
+    expect(touchWeapons(DOVEZ_KEYS.actions)).toEqual({ fire: "KeyS", beam: "KeyA", turn: "KeyW" });
+    expect(touchWeapons([])).toEqual({ fire: undefined, beam: undefined, turn: undefined });
+  });
+
+  test("acht Richtungen, Totzone in der Mitte, über den Rand hinaus zählt die Richtung", () => {
+    expect([0, 45, 90, 135, 180, 225, 270, 315].map((d) => at(d, 40).join("+"))).toEqual([
+      "ArrowRight",
+      "ArrowRight+ArrowDown",
+      "ArrowDown",
+      "ArrowLeft+ArrowDown",
+      "ArrowLeft",
+      "ArrowLeft+ArrowUp",
+      "ArrowUp",
+      "ArrowRight+ArrowUp",
+    ]);
+    // leicht schräg gehalten bleibt es gerade
+    expect(at(20, 40)).toEqual(["ArrowRight"]);
+    expect(at(25, 40)).toEqual(["ArrowRight", "ArrowDown"]);
+    expect(stickCodes(0, 0, 60)).toEqual([]);
+    expect(at(0, 14)).toEqual([]);
+    expect(at(0, 500)).toEqual(["ArrowRight"]);
+  });
+});
 
 describe("Routing", () => {
   const games = new Set(["dove"]);
