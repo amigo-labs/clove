@@ -184,6 +184,48 @@ describe("Speicherbildschirm (SaveGame)", () => {
     expect(view.data.size).toBe(0);
   });
 
+  test("ein belegter Platz wird erst nach Rückfrage überschrieben", async () => {
+    const a = await loadTestLevel("level1-1_skyfight");
+    const w = new World(a.level, a.sprites);
+    const file = (): SaveFile => ({
+      version: 1,
+      label: "P1S1A - Level1-2  28.09.2026",
+      step: 5,
+      pass: 1,
+      players: 1,
+      ship: 0,
+      names: ["Bruce"],
+      ids: [7],
+      carry: w.carry(),
+    });
+    const run = async (...ids: string[]) => {
+      const store = memoryStore({ [saveKey(3)]: "alt" });
+      const ui = new ScriptUi(ids.map((id) => ({ id })));
+      const slot = await runSaveScreen(ui, { ...texts(), storage: store, persist: true, file });
+      expect(ui.done).toBe(true);
+      return { slot, ui, old: store.get(saveKey(3)) === "alt", keys: store.data.size };
+    };
+
+    const yes = await run("slot3", "overwrite", "timeout");
+    expect([yes.slot, yes.old]).toEqual([3, false]);
+    expect(yes.ui.shown[1]).toMatchObject({
+      title: "Spielstand überschreiben?",
+      blocks: [{ kind: "lines", lines: ["P1S1A - Level1-1  01.01.2026"] }],
+      selected: "cancel",
+      back: "cancel",
+    });
+
+    // Abbrechen führt zurück zur Wahl, auf denselben Platz
+    const no = await run("slot3", "cancel", "none");
+    expect([no.slot, no.old, no.keys]).toEqual([undefined, true, 1]);
+    expect(no.ui.shown[2]).toMatchObject({ selected: "slot3", back: "none" });
+    const other = await run("slot3", "cancel", "slot4", "timeout");
+    expect([other.slot, other.old, other.keys]).toEqual([4, true, 2]);
+
+    const aborted = await run("slot3", "aborted");
+    expect([aborted.slot, aborted.old]).toEqual([undefined, true]);
+  });
+
   test("Plätze im 2P-Spiel und Beschriftung", () => {
     expect(savePlaces([3, 3])).toEqual([4, 3]);
     expect(savePlaces([2, 5])).toEqual([2, 5]);

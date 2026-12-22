@@ -1174,7 +1174,8 @@ right-aligned 788, y 20n − 10, `QBColor(14)` yellow only for player 1 alone �
 condition excludes 2P), "Nicht speichern" 16 (50, 310), places 3 × 7 (x 230·column + 50,
 y 20·row + 315, selected yellow and 17). Keys with edge: up/down 0…21 with wraparound,
 right/left ±7 (only from place 1; 15 + 7 = 22 is not a place but is held). OK or Esc act
-on release; OK on a place saves (without a prompt), then "Gespeichert" (Arial 150,
+on release; OK on a place saves (without a prompt; the port asks before it overwrites an
+occupied place), then "Gespeichert" (Arial 150,
 20/150) or "Saved" (Arial 300, 20/120), `Save.wav`; always `FadeOut(0, False)`. Whoever
 ends the level with fire held leaves the screen on release — as in the original.
 
