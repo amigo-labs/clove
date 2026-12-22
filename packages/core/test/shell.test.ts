@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   AssetStore,
   createSaveFile,
+  SaveFileError,
   parseSaveFile,
   resolveLocale,
   translator,
@@ -9,6 +10,16 @@ import {
   type Manifest,
   type ManifestEntry,
 } from "../src/index";
+
+/** Art des Fehlers beim Einlesen: `newer`, oder `undefined` ohne Fehler. */
+const caught = (text: string) => {
+  try {
+    parseSaveFile(text);
+  } catch (e) {
+    return e instanceof SaveFileError ? e.newer : undefined;
+  }
+  return undefined;
+};
 
 describe("i18n", () => {
   test("feste Sprache gewinnt, sonst erste passende Browsersprache, sonst Englisch", () => {
@@ -52,6 +63,9 @@ describe("Spielstanddatei", () => {
     expect(() => parseSaveFile(variant({ version: 99 }))).toThrow("neuer als diese Fassung");
     expect(() => parseSaveFile(variant({ games: [] }))).toThrow("„games“ fehlt");
     expect(() => parseSaveFile(variant({ games: { dove: { a: 1 } } }))).toThrow("kein Text");
+    // die Shell übersetzt nach der Art des Fehlers
+    expect(caught("{")).toBe(false);
+    expect(caught(variant({ version: 99 }))).toBe(true);
   });
 });
 

@@ -1,4 +1,11 @@
-import { createSaveFile, parseSaveFile, type GameUi, type UiBlock, type UiItem } from "@clove/core";
+import {
+  SaveFileError,
+  createSaveFile,
+  parseSaveFile,
+  type GameUi,
+  type UiBlock,
+  type UiItem,
+} from "@clove/core";
 import { h } from "../dom";
 import {
   installGame,
@@ -9,7 +16,7 @@ import {
   type OfflineStatus,
 } from "../offline";
 import { collectSaves, restoreSaves, webStorage } from "../storage";
-import { mb } from "../texts";
+import { mb, type ShellText } from "../texts";
 import { ask, type PageContext } from "./context";
 
 /** Spielstände als Datei sichern und zurückholen. */
@@ -46,7 +53,14 @@ function exportSaves(): void {
     download: `amigo-clove-${now.toISOString().slice(0, 10)}.json`,
   });
   a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 0);
+  // manche Browser lesen den Blob erst nach dem Klick: nicht sofort freigeben
+  setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+}
+
+/** Warum der Import scheiterte, in der Sprache der Shell. */
+function importError(t: ShellText, err: unknown): string {
+  if (err instanceof SaveFileError) return t(err.newer ? "importNewer" : "importInvalid");
+  return err instanceof Error ? err.message : String(err);
 }
 
 /** Dateiauswahl (noch in der Geste des Klicks); liefert die Meldung, ohne Datei nichts. */
@@ -61,11 +75,11 @@ function importSaves(c: PageContext): Promise<string | undefined> {
       try {
         const save = parseSaveFile(await file.text());
         const storage = webStorage();
-        if (!storage) throw new Error("localStorage nicht verfügbar");
+        if (!storage) throw new Error(t("importNoStorage"));
         restoreSaves(storage, save.games);
         resolve(t("imported", { games: Object.keys(save.games).join(", ") || "—" }));
       } catch (err) {
-        resolve(t("importFailed", { error: err instanceof Error ? err.message : String(err) }));
+        resolve(t("importFailed", { error: importError(t, err) }));
       }
     });
     input.addEventListener("cancel", () => {
@@ -144,7 +158,7 @@ export async function offlinePage(ui: GameUi, c: PageContext): Promise<void> {
   }
 }
 
-/** Installiert mit Fortschrittsbalken; liefert eine Fehlermeldung. */
+/** Installiert mit Fortschrittsbalken (Zurück bricht ab); liefert eine Fehlermeldung. */
 async function install(
   ui: GameUi,
   c: PageContext,
@@ -153,26 +167,39 @@ async function install(
   const t = c.t();
   let fraction = 0;
   const done = new AbortController();
+  const cancel = new AbortController();
   const screen = ask(
     ui,
     { ...c, signal: done.signal },
     {
       kind: "notice",
       title: t("offline"),
-      lines: [game.title],
+      lines: [game.title, t("installCancel")],
       progress: () => fraction,
       until: "progress",
+      back: "cancel",
     },
-  ).catch(() => undefined);
+  )
+    .then((r) => {
+      if (r.id === "cancel") cancel.abort();
+    })
+    .catch(() => undefined);
   try {
-    await installGame(game.id, (loaded, total) => {
-      fraction = total ? Math.min(0.999, loaded / total) : 0;
-    });
+    await installGame(
+      game.id,
+      (loaded, total) => {
+        fraction = total ? Math.min(0.999, loaded / total) : 0;
+      },
+      cancel.signal,
+    );
     fraction = 1;
     await screen;
     return undefined;
   } catch (err) {
     done.abort();
+    if (cancel.signal.aborted) return undefined;
+    // die übrigen Anfragen nicht im Hintergrund weiterlaufen lassen
+    cancel.abort();
     return String(err instanceof Error ? err.message : err);
   }
 }

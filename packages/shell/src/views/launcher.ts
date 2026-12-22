@@ -13,6 +13,9 @@ interface GameCard {
   readonly controls?: ControlsSheet;
 }
 
+/** So lange (ms) wartet die Startseite auf den Offline-Stand; danach erscheint sie ohne ihn. */
+const OFFLINE_WAIT = 400;
+
 /** Offline-Stand je Spiel als kurzer Text (leer, wenn nichts gespeichert ist). */
 async function offlineText(t: ShellText, id: string): Promise<string> {
   if (!offlineSupported()) return "";
@@ -37,7 +40,11 @@ export async function launcherMenu(
   signal: AbortSignal,
   selected?: string,
 ): Promise<string | undefined> {
-  const offline = await Promise.all(games.map((g) => offlineText(t, g.id)));
+  // das Manifest kommt aus dem Netz: ein langsames hielte sonst die ganze Startseite auf
+  const offline = await Promise.race([
+    Promise.all(games.map((g) => offlineText(t, g.id))),
+    new Promise<string[]>((resolve) => setTimeout(() => resolve([]), OFFLINE_WAIT)),
+  ]);
   if (signal.aborted) return undefined;
   const items: UiItem[] = games.map((g, i) => ({
     id: `#/${g.id}`,

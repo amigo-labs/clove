@@ -352,42 +352,56 @@ function pageContext(signal: AbortSignal | undefined): PageContext {
   };
 }
 
-/** Meldung mit Zurück zum Launcher. */
-async function messagePage(text: string, signal: AbortSignal, game?: string): Promise<void> {
+/** Meldung mit Zurück zum Launcher; mit `retry` lädt „Erneut versuchen“ die Route neu. */
+async function messagePage(
+  text: string,
+  signal: AbortSignal,
+  game?: string,
+  retry = false,
+): Promise<void> {
   const ui = showPage(signal, game);
   const r = await ui.show(
     {
       kind: "menu",
       title: "amigo-clove",
       blocks: [{ kind: "lines", lines: [text], tone: "accent" }],
-      items: [{ id: "back", label: t("back") }],
+      items: [
+        ...(retry ? [{ id: "retry", label: t("retry") }] : []),
+        { id: "back", label: t("back") },
+      ],
       back: "back",
     },
     signal,
   );
+  if (r.id === "retry") void route();
   if (r.id === "back") location.hash = "#/";
 }
 
 /** Zuletzt gewählter Eintrag im Launcher (Vorwahl beim Zurückkehren). */
 let launcherChoice: string | undefined;
 
-/** Manifest, Spielmodul und Vorab-Bundles laden, mit Ladebalken bis `loading` endet. */
+/** Manifest, Spielmodul und Vorab-Bundles laden, mit Ladebalken bis `loading` endet; Zurück bricht ab. */
 async function loadGame(
   id: string,
   game: GameInfo,
   loading: AbortSignal,
 ): Promise<{ assets: AssetStore; module: GameModule }> {
   let fraction = 0;
-  void showPage(loading, id).show(
-    {
-      kind: "notice",
-      title: game.title,
-      lines: [t("loadingBar")],
-      progress: () => fraction,
-      until: "progress",
-    },
-    loading,
-  );
+  void showPage(loading, id)
+    .show(
+      {
+        kind: "notice",
+        title: game.title,
+        lines: [t("loadingBar")],
+        progress: () => fraction,
+        until: "progress",
+        back: "back",
+      },
+      loading,
+    )
+    .then((r) => {
+      if (r.id === "back") location.hash = "#/";
+    });
   const assets = await AssetStore.load(`${import.meta.env.BASE_URL}${id}/manifest.json`, (u) =>
     fetch(u),
   );
@@ -525,8 +539,12 @@ async function startGame(
     if (gen !== generation) return;
     document.body.dataset["game"] = "error";
     console.error(err);
-    errorBox.textContent = String(err instanceof Error ? (err.stack ?? err.message) : err);
-    if (view) void messagePage(t("loadFailed", { title: game.title }), view.signal, id);
+    // der Aufrufstapel steht in der Konsole
+    errorBox.textContent = String(err);
+    // die halb aufgebaute Bühne hörte sonst weiter auf Tasten und Pad
+    stage?.dispose();
+    stage = undefined;
+    if (view) void messagePage(t("loadFailed", { title: game.title }), view.signal, id, true);
   } finally {
     delete document.body.dataset["loading"];
   }

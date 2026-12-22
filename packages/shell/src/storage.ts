@@ -62,15 +62,26 @@ export function collectSaves(storage: WebStorage): SaveData {
 
 /**
  * Import: jedes Spiel in der Datei ersetzt seine Stände vollständig, Spiele,
- * die in der Datei fehlen, bleiben unberührt.
+ * die in der Datei fehlen, bleiben unberührt. Scheitert das Schreiben (Speicher
+ * voll), stehen die alten Stände wieder da, und der Fehler geht an den Aufrufer.
  */
 export function restoreSaves(storage: WebStorage, games: SaveData): void {
-  for (const game of Object.keys(games)) {
-    for (const k of keysOf(storage)) {
-      if (k.startsWith(`${PREFIX}${game}:`)) storage.removeItem(k);
-    }
-  }
-  for (const [game, entries] of Object.entries(games)) {
-    for (const [k, v] of Object.entries(entries)) storage.setItem(`${PREFIX}${game}:${k}`, v);
+  const clear = () => {
+    for (const game of Object.keys(games))
+      for (const k of keysOf(storage)) if (k.startsWith(`${PREFIX}${game}:`)) storage.removeItem(k);
+  };
+  const before = collectSaves(storage);
+  const write = (data: SaveData) => {
+    for (const game of Object.keys(games))
+      for (const [k, v] of Object.entries(data[game] ?? {}))
+        storage.setItem(`${PREFIX}${game}:${k}`, v);
+  };
+  clear();
+  try {
+    write(games);
+  } catch (err) {
+    clear();
+    write(before);
+    throw err;
   }
 }
