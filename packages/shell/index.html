@@ -134,6 +134,11 @@
         .rotate-hint {
           display: block;
         }
+        /* Spielbild nach oben: darunter passen HUD und Joystick, ohne sich zu überdecken */
+        .stage {
+          align-items: flex-end;
+          padding-bottom: min(17.25rem, 100dvh - 75vw);
+        }
       }
       .touch-keys {
         position: absolute;
@@ -144,20 +149,42 @@
         padding: 0.75rem;
         pointer-events: none;
       }
-      .touch-pad {
+      .touch-stick {
         display: grid;
-        grid-template-areas: ". up ." "left . right" ". down .";
-        gap: 0.25rem;
+        place-items: center;
+        width: 8rem;
+        height: 8rem;
+        border: 1px solid var(--accent-line);
+        border-radius: 50%;
+        background: rgb(0 0 0 / 0.45);
+        pointer-events: auto;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
       }
-      /* Hochformat: das Kreuz in einer Zeile, sonst läge es über dem HUD unter dem Spielbild */
-      @media (orientation: portrait) {
-        .touch-pad {
-          grid-template-areas: "left up down right";
+      @media (max-width: 22rem) {
+        .touch-stick {
+          width: 7rem;
+          height: 7rem;
         }
+      }
+      .touch-knob {
+        width: 3.25rem;
+        height: 3.25rem;
+        border-radius: 50%;
+        background: var(--accent-line);
+        pointer-events: none;
+      }
+      .touch-stick.active .touch-knob {
+        background: var(--accent);
       }
       .touch-actions {
         display: flex;
-        gap: 0.75rem;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: 0.5rem;
+        /* oben Pause, OK und Drehen, darunter Beam und Feuer */
+        width: 10.75rem;
       }
       .touch-key {
         width: 3.25rem;
@@ -176,17 +203,11 @@
       .touch-key:active {
         background: var(--accent-line);
       }
-      .touch-key.up {
-        grid-area: up;
-      }
-      .touch-key.left {
-        grid-area: left;
-      }
-      .touch-key.right {
-        grid-area: right;
-      }
-      .touch-key.down {
-        grid-area: down;
+      .touch-key.fire,
+      .touch-key.beam {
+        width: 4rem;
+        height: 4rem;
+        font-size: 0.85rem;
       }
       [hidden] {
         display: none !important;
@@ -521,6 +542,9 @@
       .controls-sheet td {
         white-space: nowrap;
       }
+      .controls-sheet tbody :is(th, td) {
+        vertical-align: middle;
+      }
       .controls-sheet thead th,
       .ui-table th {
         text-align: left;
@@ -727,6 +751,9 @@
         font: inherit;
         cursor: pointer;
       }
+      .ui-field {
+        align-items: center;
+      }
       .ui-items[data-grid] .ui-item {
         padding: 0.35rem 0.5rem;
         font-size: 0.85rem;
@@ -807,12 +834,25 @@
         gap: 0.5rem;
         align-items: center;
       }
+      /* Trefferfläche größer als das Zeichen, ohne die Zeile zu verändern */
       .ui-arrow {
         opacity: 0.6;
         font-size: 0.8em;
+        padding: 0.8em;
+        margin: -0.8em;
+      }
+      .ui-arrow:hover {
+        opacity: 1;
       }
       .ui-value meter {
-        width: 6rem;
+        width: 8rem;
+        cursor: ew-resize;
+      }
+      /* waagerecht zieht ein Finger den Regler, senkrecht scrollt er die Seite */
+      .ui-range {
+        touch-action: pan-y;
+        user-select: none;
+        -webkit-user-select: none;
       }
       .ui-range-text {
         min-width: 3.5em;

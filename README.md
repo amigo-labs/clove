@@ -156,7 +156,8 @@ or finger uses it:
   rotates the extra weapon (DOVE) or Super-Nova (DoveZ), wheel speed (DOVE) or
   extra weapon (DoveZ). Arrow keys take over at any time.
 - **Touch:** dragging steers relatively and fires, a second finger charges the
-  beam; D-pad, OK and pause appear in the overlay.
+  beam. Or use the overlay: a joystick on the left, fire, beam, ⇄ (turn the weapon), OK and
+  pause on the right.
 - **HUD:** the default is the shell's HTML HUD next to or below the playfield
   with a boss health bar; the original HUD can be brought back.
 - **Display:** fullscreen (`Alt+Enter` or ⛶), scaling window-filling

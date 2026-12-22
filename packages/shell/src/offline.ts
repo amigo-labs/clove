@@ -47,11 +47,13 @@ export async function offlineStatus(game: string): Promise<OfflineStatus> {
   const url = manifestUrl(game);
   const manifest = await readManifest(url);
   const cache = await caches.open(ASSET_CACHE);
+  // ein Durchgang statt einer Suche je Datei: der Launcher wartet auf diese Zahl
+  const stored = new Set((await cache.keys()).map((r) => r.url));
   let cachedBytes = 0;
   let totalBytes = 0;
   for (const e of entryUrls(manifest, url)) {
     totalBytes += e.bytes;
-    if (await cache.match(e.url, { ignoreVary: true })) cachedBytes += e.bytes;
+    if (stored.has(e.url)) cachedBytes += e.bytes;
   }
   const persisted = (await navigator.storage?.persisted?.()) ?? false;
   return { cachedBytes, totalBytes, persisted };
@@ -60,15 +62,17 @@ export async function offlineStatus(game: string): Promise<OfflineStatus> {
 /**
  * Lädt alle fehlenden Dateien eines Spiels in den Cache (höchstens sechs
  * gleichzeitig), legt das Manifest dazu und entfernt Dateien älterer
- * Asset-Stände. Bittet den Browser, die Daten dauerhaft zu behalten.
+ * Asset-Stände. Bittet den Browser, die Daten dauerhaft zu behalten. `signal`
+ * bricht ab; was schon geladen ist, bleibt und zählt beim nächsten Mal.
  */
 export async function installGame(
   game: string,
   onProgress: (loaded: number, total: number) => void,
+  signal?: AbortSignal,
 ): Promise<void> {
   void navigator.storage?.persist?.();
   const url = manifestUrl(game);
-  const res = await fetch(url, { cache: "no-cache" });
+  const res = await fetch(url, { cache: "no-cache", signal: signal ?? null });
   if (!res.ok) throw new Error(`Manifest ${url}: HTTP ${res.status}`);
   const manifest = (await res.clone().json()) as Manifest;
   const cache = await caches.open(ASSET_CACHE);
@@ -87,7 +91,7 @@ export async function installGame(
   const worker = async () => {
     while (next < missing.length) {
       const e = missing[next++] as (typeof missing)[number];
-      const r = await fetch(e.url);
+      const r = await fetch(e.url, { signal: signal ?? null });
       if (!r.ok) throw new Error(`${e.url}: HTTP ${r.status}`);
       await cache.put(e.url, r);
       loaded += e.bytes;

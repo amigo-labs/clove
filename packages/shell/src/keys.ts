@@ -11,10 +11,15 @@ export function createKeyState(target: Window): KeyState & { dispose(): void } {
     if (e.code === "Enter" && e.altKey) return;
     down.add(e.code);
     // in Eingabefeldern (Namen) tippen Leertaste und Pfeile ganz normal
+    if (!e.code.startsWith("Arrow") && !SCROLL_KEYS.has(e.code)) return;
     const typing = e.target instanceof HTMLInputElement && e.target.type === "text";
-    if (!typing && (e.code.startsWith("Arrow") || SCROLL_KEYS.has(e.code))) e.preventDefault();
+    if (!typing) e.preventDefault();
   };
-  const onUp = (e: KeyboardEvent) => down.delete(e.code);
+  const onUp = (e: KeyboardEvent) => {
+    // macOS meldet kein Loslassen von Tasten, solange Cmd gehalten ist: sie blieben hängen
+    if (e.code.startsWith("Meta")) down.clear();
+    else down.delete(e.code);
+  };
   const onBlur = () => down.clear();
   target.addEventListener("keydown", onDown);
   target.addEventListener("keyup", onUp);

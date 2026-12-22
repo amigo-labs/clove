@@ -70,6 +70,7 @@ export {
   SAVE_FORMAT,
   SAVE_VERSION,
   createSaveFile,
+  SaveFileError,
   parseSaveFile,
   type SaveData,
   type SaveFile,

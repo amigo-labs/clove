@@ -547,7 +547,8 @@ server rewrite needed. Both games are separate Vite chunks via dynamic
 *(M9)* The launcher lists the debug views only in the development server or with
 `#/?debug`; their addresses always work. On devices whose first input is touch
 (`(hover: none) and (pointer: coarse)`) the shell shows the touch keys from the start
-(in portrait in one row, below the HUD), puts the touch controls in front of the key
+(a joystick with eight directions on the left; fire, beam, turn weapon, OK and pause on the right; in
+portrait below the HUD), puts the touch controls in front of the key
 overview instead of the mouse column, makes menu entries at least 44 CSS pixels high
 and, in portrait, suggests landscape in the free margin above the picture.
 
@@ -707,7 +708,9 @@ simulation without the addition**, i.e. unchanged reference replays and level ha
   mix ratio of its defaults, its volume page is dropped.
 - **Comfort:** DOVE pauses on focus loss like DoveZ; `GameModule.pads`
   binds individual pads (DoveZ: pad 2 = set 2 for player 2); touch keys
-  feed in ordinary key codes.
+  feed in ordinary key codes (joystick: arrow keys; fire, beam and turn: the
+  original codes of the game's key actions, `touchWeapons`). DoveZ asks before it overwrites an occupied save place; the
+  original saves without a prompt.
 
 ---
 
