@@ -21,9 +21,9 @@
     "@clove/game-dovez": "workspace:*"
   },
   "devDependencies": {
-    "chiptune3": "0.8.10",
-    "playwright-core": "1.66.0",
+    "chiptune3": "0.8.11",
+    "playwright-core": "1.66.1",
     "sharp": "0.35.6",
-    "vite": "8.4.2"
+    "vite": "8.4.6"
   }
 }
