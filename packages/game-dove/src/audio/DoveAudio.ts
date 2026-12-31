@@ -44,7 +44,9 @@ export class DoveAudio {
       this.music.stop();
       return;
     }
-    this.music.play(await this.assets.bytes(id));
+    const module = await this.assets.bytes(id);
+    // inzwischen ein anderes Stück gewünscht oder ausgeblendet: das späte gilt nicht mehr
+    if (this.currentMusic === id) this.music.play(module);
   }
 
   /**
