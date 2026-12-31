@@ -441,6 +441,9 @@ async function startGame(
   document.title = `${game.title} — amigo-clove`;
   document.body.dataset["loading"] = id;
   const loading = new AbortController();
+  // verlassen, bevor es geladen ist: der Ladehinweis hörte sonst weiter auf Esc und führte
+  // aus der nächsten Seite oder dem nächsten Spiel zurück zum Launcher
+  view?.signal.addEventListener("abort", () => loading.abort());
   try {
     const { assets, module } = await loadGame(id, game, loading.signal);
     loading.abort();
