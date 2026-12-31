@@ -60,8 +60,8 @@ function pinEndpoint(): Plugin {
  * `src/sw.ts` als klassisches Worker-Skript `sw.js` ausgeben: einzeln übersetzt
  * (kein Bundling, keine geteilten Chunks), Platzhalter ersetzt. Die Vorab-Liste
  * ist die gesamte Build-Ausgabe außer den Spielassets aus `publicDir`, die
- * Version ein Hash über alle Dateinamen und `index.html` — content-gehashte
- * Namen ändern sich mit dem Inhalt.
+ * Version ein Hash über alle Dateinamen und den Inhalt der Nicht-Skripte: Bundles
+ * tragen ihren Hash im Namen, `index.html`, das Worklet und das Symbol nicht.
  */
 function serviceWorker(): Plugin {
   const source = fileURLToPath(new URL("./src/sw.ts", import.meta.url));
@@ -77,7 +77,7 @@ function serviceWorker(): Plugin {
       for (const f of files) {
         const out = bundle[f];
         version.update(f);
-        if (out?.type === "asset" && f === "index.html") version.update(out.source);
+        if (out?.type === "asset") version.update(out.source);
       }
       const { code } = await transformWithOxc(readFileSync(source, "utf8"), source, {
         lang: "ts",
