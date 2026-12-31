@@ -280,6 +280,27 @@ describe("Spielstände", () => {
     expect(volatile.get("k")).toBe("v");
     expect(volatile.get("nix")).toBeNull();
   });
+
+  test("storageFor: bei vollem Speicher gilt der neue Stand für die Sitzung", () => {
+    const s = fakeStorage();
+    const store = storageFor(s, "dovez");
+    store.set("save/1", "alt");
+    let full = true;
+    const write = s.setItem.bind(s);
+    s.setItem = (k, v) => {
+      if (full) throw new DOMException("voll", "QuotaExceededError");
+      write(k, v);
+    };
+    store.set("save/1", "neu");
+    store.set("save/2", "zwei");
+    expect(store.get("save/1")).toBe("neu");
+    expect(store.get("save/2")).toBe("zwei");
+    // sobald wieder geschrieben werden kann, zählt der Speicher
+    full = false;
+    store.set("save/1", "neuer");
+    s.map.set("clove:dovez:save/1", "anderer Tab");
+    expect(store.get("save/1")).toBe("anderer Tab");
+  });
 });
 
 function pad(pressed: number[], axes: number[] = [0, 0], mapping = "standard"): PadSnapshot {
