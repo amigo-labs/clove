@@ -210,7 +210,7 @@ const dove: GameModule = {
       }
       screen.render([field.scene, view.camera], [hud.scene, hud.camera]);
     });
-    flow.main().catch((e: unknown) => console.error("DOVE-Ablauf abgebrochen:", e));
+    void flow.run();
 
     const ss = spriteSheet(host.assets, "image/ss");
     const bound: BoundKeys | undefined = host.boundKeys ? (a) => host.boundKeys!(a) : undefined;

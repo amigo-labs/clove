@@ -283,6 +283,29 @@ async function checkLeaveAndReturn(
 }
 
 /**
+ * Ein Spiel verlassen, solange es noch lädt: der Ladehinweis darf danach nicht mehr auf
+ * Esc hören (er führte sonst aus der nächsten Seite zurück zum Launcher).
+ */
+async function checkLeaveWhileLoading(page: Page): Promise<void> {
+  await page.route("**/dovez/manifest.json", async (r) => {
+    await new Promise((resolve) => setTimeout(resolve, 4000));
+    await r.continue().catch(() => undefined);
+  });
+  await page.goto(`${ORIGIN}/#/dovez`);
+  await page.waitForSelector(".ui-screen[data-kind=notice]");
+  await page.evaluate(() => (location.hash = "#/settings"));
+  await page.waitForSelector(action("saves"));
+  await page.click(action("saves"));
+  await page.waitForSelector(item("export"));
+  // Esc schließt die Spielstände, der alte Ladehinweis darf nicht mitreden
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(500);
+  const hash = await page.evaluate(() => location.hash);
+  console.log(`laden-verlassen: nach Esc auf ${hash}`);
+  if (hash !== "#/settings") failures.push(`laden-verlassen: Esc führt nach ${hash}`);
+}
+
+/**
  * Ohne WebGL2: das Spiel zeigt einen Hinweis statt des Spiels, der `expect` enthält (die
  * Sprache des Spiels), jede Taste führt zum Launcher.
  */
@@ -679,6 +702,9 @@ try {
   await checkLeaveAndReturn(leave, "verlassen", "dove", DOVE_LEVEL);
   await checkLeaveAndReturn(leave, "dovez-verlassen", "dovez", DOVEZ_LEVEL);
   await leave.close();
+  const slow = await browser.newPage({ viewport: { width: 640, height: 480 } });
+  await checkLeaveWhileLoading(slow);
+  await slow.close();
   const tilePage = await browser.newPage({ viewport: { width: 800, height: 600 } });
   watch(tilePage, "dovez-mosaik");
   await checkDoveZMosaic(tilePage, "dovez-mosaik");

@@ -13,8 +13,8 @@ against the running original is pending (`docs/playtest-checklist.md`).
 
 - **TypeScript only**, Bun workspaces (runtime, tests), `tsc` strict with
   `noUncheckedIndexedAccess`, oxlint (lint) + oxfmt (format), Vite for the shell,
-  three.js for the levels of both games (PixiJS was removed, `remove-pixi`); DoveZ's 2.5D
-  view is in progress (design spec „Renderer three.js“, spec index).
+  three.js for the levels of both games. DOVE has a 2.5D view, DoveZ draws flat; its 2.5D
+  view is an open spec (`docs/specs/dovez-25d-view.md`).
 - `packages/formats` (`@clove/formats`) — pure parsers/serializers, `Uint8Array → object`
   and back. Isomorphic: no `node:*`, no Bun API, no sharp.
 - `packages/core` (`@clove/core`) — mechanics-free building blocks: fixed-step loop, Q16.16
@@ -61,8 +61,8 @@ Read it before implementing; if code and spec disagree, raise it — don't silen
 
 The replays are the complete regression net. Breaking these breaks them.
 
-1. **The simulation never sees Pixi, three.js or the browser.** No import of `pixi.js`,
-   `@pixi/*`, `@clove/pixi-kit`, `three` or `@clove/three-kit`; no `window`, `document`, `performance`; no `Math.random`, no
+1. **The simulation never sees a renderer or the browser.** No import of `three`,
+   `@clove/three-kit` or PixiJS; no `window`, `document`, `performance`, `Math.random` or
    `Date.now`. Enforced twice: the oxlint override for `packages/*/src/sim/**`
    (`.oxlintrc.json`) and the grep in `tests/architecture.test.ts`. Neither is weakened.
 2. **DOVE computes in Q16.16 fixed point** in `Int32Array`s, sine/cosine from the table in
@@ -124,9 +124,8 @@ The replays are the complete regression net. Breaking these breaks them.
 
 ## Hard rules — budget and generated documents
 
-1. **Size budget** (`scripts/budget.ts`, CI job `smoke`): JS in total under 450 KB gzip
-   (it was 500 KB while PixiJS and three.js shipped side by side; `remove-pixi` restored it),
-   every single chunk under 120 KB gzip, `index.html` under 20 KB. Debug tools are loaded
+1. **Size budget** (`scripts/budget.ts`, CI job `smoke`): JS in total under 450 KB gzip,
+   every single chunk under 120 KB gzip, `index.html` under 20 KB, no PixiJS. Debug tools are loaded
    with a dynamic `import()` behind a URL option or kept out of the build.
 2. `docs/measurements/dovez-levels.md` is generated (`bun run levels:report`); CI fails
    when it is stale (`bun scripts/dovez-levels.ts --check`). Do not edit it by hand.
@@ -159,7 +158,7 @@ The replays are the complete regression net. Breaking these breaks them.
 - **Tests read the committed assets, not the originals.** Tests that needed the originals
   were removed; `assets:verify` prints „Originale … nicht vorhanden – Quellenabgleich
   übersprungen" and is still green. That is expected, not a failure to fix.
-- **`bun test` takes about two minutes**; almost all of it is the 27 DoveZ level bots
+- **`bun test` takes one to two minutes**; almost all of it is the 27 DoveZ level bots
   (`levels.test.ts`, `levelReplays.test.ts`). A single file: `bun test <path>`.
 - **The games ask for their original key codes.** The shell translates through `bindKeys`;
   a new action gets a `KeyAction`, never a second key query in the game. Auto-fire and the
@@ -175,8 +174,8 @@ The replays are the complete regression net. Breaking these breaks them.
 - **Replays prove the port against itself**, not fidelity to the original. A claim about
   the original needs `docs/measurements/` (EXE) or a ticked line in
   `docs/playtest-checklist.md`; only a human with the original ticks those.
-- **DOVE saves live in `localStorage`** as `clove:<game>:<key>`; DoveZ saves are JSON at
-  the host. The export file format (`amigo-clove-save`, version 1) is defined in
+- **The saves of both games live in `localStorage`** as `clove:<game>:<key>`
+  (`packages/shell/src/storage.ts`). The export file format (`amigo-clove-save`, version 1) is defined in
   `packages/core/src/save/SaveFile.ts`; a format change needs a migration step.
 - **A window listener in the capture phase that stops an event also keeps it from the
   element it was meant for.** The pin dialog handles Enter and Esc in that listener for
@@ -186,8 +185,8 @@ The replays are the complete regression net. Breaking these breaks them.
 - **The shell environment of a browser script does not carry over** between commands of an
   agent: set `CLOVE_CHROMIUM` in the same command line as `bun run smoke` / `pin:drive`.
 - **Do not force game code into named chunks** (`codeSplitting.groups` in
-  `packages/shell/vite.config.ts`): grouping game code (then with PixiJS), with or without
-  its dependencies, broke the module order at runtime and DoveZ did not start. Only
+  `packages/shell/vite.config.ts`): grouping game code, with or without its dependencies,
+  broke the module order at runtime and DoveZ did not start. Only
   three.js's own two files are grouped; DoveZ loads its game and debug views lazily.
 - **Code comments and test names are German**, documentation and specs are English.
 
@@ -256,8 +255,8 @@ What the shared spec skills (`spec`, `spec-build`, `spec-check`, `spec-extract`,
   installations (asset rebuild, converter change) or the running original game; a change
   of the `GameModule`/`GameHost` contract; raising a size budget; a test that would have
   to be disabled; everything around rights and publication.
-- **Sizing** — one session builds about one M task (~400 changed lines); larger work is
-  split into several specs.
+- **Sizing** — one spec and its pull request stay reviewable: about one M task (~400
+  changed lines); larger work is split into several specs.
 - **Commits** — subject as in `git log`: Conventional Commits prefix, scope by package or
   game (`shell`, `core`, `dove`, `dovez`, `assetkit`, `formats`, `three-kit`, `audio`, `ci`,
   `docs`). A hash regeneration never shares a commit with an unrelated change. Example:
@@ -271,63 +270,44 @@ What the shared spec skills (`spec`, `spec-build`, `spec-check`, `spec-extract`,
 
 ## Spec-driven workflow
 
-Features are built spec-driven: first a feature spec `docs/specs/<name>.md` with testable acceptance criteria, then the implementation with tests, then an independent acceptance check. The project specifics (design spec, where decisions go, code map, tests, commits) are in the **spec workflow profile** of this file; the skills read it.
+A feature starts as a feature spec `docs/specs/<name>.md` with testable acceptance criteria, is implemented with tests, and is then accepted independently. The skills for this read the **spec workflow profile** of this file for everything specific to this repository.
 
-The skills live in `.agents/skills/` (read by Codex, Gemini CLI, Copilot, Cursor, OpenCode and others) and are mirrored to `.claude/skills/` for Claude Code. They are vendored from [amigo-labs/skills](https://github.com/amigo-labs/skills): change them there and run `node .agents/sync.mjs`, never edit the copies here. Skills only this repository has live in `.agents/skills/` too and are mirrored the same way.
+The skills are in `.agents/skills/`, mirrored to `.claude/skills/` for Claude Code. The shared ones and this section are vendored from [amigo-labs/skills](https://github.com/amigo-labs/skills): change them there and run `node .agents/sync.mjs`, not here. An agent that cannot invoke skills by name reads `.agents/skills/<name>/SKILL.md`; one without a session-start hook lists the open specs with `node .agents/skills/qa/scripts/open-specs.mjs`.
 
-| Skill | Purpose |
-| ----- | ------- |
-| `spec <name>` | Write or revise a feature spec with acceptance criteria and a clarification pass |
-| `spec-build <name>` | Implement a feature spec test-first, one commit series per AC block, independent verifier loop |
-| `spec-check <name>` | Independent acceptance against a full gate run; only it sets `status: implemented` |
-| `spec-extract` | Spec from existing code, or current-state analysis of an open spec |
-| `spec-fix <bug>` | Bug fix: root cause, regression test that is red first, minimal fix |
-| `qa` | Full gate run (`.agents/gates.json`, mirrors CI) |
-
-An agent that cannot invoke skills by name reads `.agents/skills/<name>/SKILL.md` and follows it. At the start of a task, an agent without a session-start hook runs `node .agents/skills/qa/scripts/open-specs.mjs` to see the open feature specs.
-
-Two kinds of spec live in `docs/specs/`:
-
-| Kind | Status | Owns |
+| Kind of spec | Status | Owns |
 | ---- | ------ | ---- |
 | Design spec (named in the profile) | `status: draft`, no acceptance criteria | Architecture, data model, the decisions |
 | Feature spec `docs/specs/<name>.md` | `status: todo` / `implemented`, `## Acceptance criteria` | One feature: what it does, how we prove it |
 
-A feature spec references the design-spec sections it builds on and never contradicts them. A feature that needs an architectural decision (cross-crate or cross-package boundary, file format, new dependency, public API shape) gets a decision where the profile says, in the same commit as the spec. The spec index (profile **Spec index**, default `docs/specs/README.md`) lists the feature specs: order, dependencies, done, and the backlog of gaps not yet written as specs.
+A feature spec builds on the design spec and never contradicts it. An architectural decision it needs (crate or package boundary, file format, new dependency, public API shape) is recorded where the profile's **Decisions** says, in the same commit as the spec. The spec index (**Spec index**, default `docs/specs/README.md`) holds order, dependencies, done and the backlog.
 
 ### Triage
 
-Classify every new input before touching code:
-
 | Input | Approach |
 | ----- | -------- |
-| New feature or changed behavior ("I want …", "it should …") | Start `spec`, no code before the spec. If the user says "just do it", implement directly. |
-| Request touches an existing feature spec | Revise that spec in `spec`'s revision mode, never create a second one |
-| Unclear whether small change or feature | Exactly one question: "Capture as spec" / "Implement directly" |
-| Bug fix | `spec-fix`: directly, always with a regression test that is red before the fix. If the fix changes specified behavior, revise the spec too. |
+| New feature or changed behavior | `spec` before any code. If the user says "just do it", implement directly. |
+| Request touches an existing feature spec | `spec` in revision mode, never a second spec |
+| Unclear whether small change or feature | One question: "Capture as spec" / "Implement directly" |
+| Bug fix | `spec-fix`: regression test that is red before the fix; revise the spec if specified behavior changes |
 | Refactoring, tooling, docs, questions | Directly, no spec |
 | "Carry on", "build X", "implement the spec" | `spec-build <name>` |
-| "Is X done?", acceptance after manual implementation | `spec-check <name>` |
+| "Is X done?", acceptance after manual implementation | `spec-check <name>`; only it sets `status: implemented` |
 | Document existing behavior | `spec-extract <area>` |
-
-Only `spec-check` sets a spec to `status: implemented` — never by hand.
 
 ### Keeping knowledge
 
-Project knowledge belongs in the repository, not on one machine:
+Project knowledge goes into the repository, not into an agent's private memory, which stays on one machine:
 
-- **Pitfalls and non-obvious knowledge** → `## Gotchas` in this file. Only what cannot be read from code or git history; no noise.
-- **Architecture decisions** → where the profile's **Decisions** entry says.
-- **Feature-local decisions** → `## Decisions` of the feature spec, with the reason.
-- **Progress of a feature** → `## Evidence` of the feature spec (there is no separate status file).
-- **Never** into an agent's private memory (e.g. Claude Code auto memory): it stays on one machine.
+- **Pitfalls** that neither code nor git history shows → `## Gotchas` in this file, or in an `AGENTS.md` in the folder they are about (with a `CLAUDE.md` containing `@AGENTS.md` next to it), which agents load only when they work there.
+- **Architecture decisions** → where the profile's **Decisions** says; feature-local ones with their reason → `## Decisions` of the feature spec.
+- **Progress of a feature** → `## Evidence` of the feature spec; there is no separate status file.
 
 ### Quality gates
 
-- **Run the `qa` skill before finishing any coding task** and report the result. The gate commands are in `.agents/gates.json`: `stop` (seconds: formatting, clippy on the changed crates — the Claude Code Stop hook runs it after every turn that changed code), `fast` (before every commit — the Claude Code commit gate refuses a commit while one is red; other agents run `node .agents/skills/qa/scripts/gates.mjs fast` before committing) and `full` (mirrors CI, `node .agents/skills/qa/scripts/gates.mjs full`).
-- **Fix the cause, never lower the gates.** No suppressions (the list is `suppressions` in `.agents/gates.json`), no weakened, skipped or ignored tests. The Claude Code guard hook refuses new suppressions; a justified one is added by the user.
-- **Don't loosen the gate configuration**: `.agents/gates.json`, `.agents/skills/qa/scripts/`, `.claude/settings.json` and `.claude/hooks/` change only on the user's explicit request.
-- Where a gate names a `fix` command (formatting, lint autofix), that fix is allowed; everything else is fixed in the code. Where a gate has a `note`, follow it.
-- `STOP_GATE=off` / `COMMIT_GATE=off` in the environment switch the Claude Code Stop hook / commit gate off, e.g. for a bulk migration — only on the user's request.
+`.agents/gates.json` lists the commands: `stop` (seconds, after a turn that changed code), `fast` (before every commit) and `full` (mirrors CI). Claude Code hooks run the first two; other agents run `node .agents/skills/qa/scripts/gates.mjs fast` before committing.
+
+- Finish a coding task with the `qa` skill (`full`) and report its result.
+- Fix the cause of a red gate. No new suppressions (`suppressions` in `.agents/gates.json`) and no weakened, skipped or ignored tests, because either hides the defect from every later run; a justified suppression is added by the user.
+- `.agents/gates.json`, `.agents/skills/qa/scripts/`, `.claude/settings.json` and `.claude/hooks/` change only on the user's explicit request; so do `STOP_GATE=off` and `COMMIT_GATE=off`, which switch the hooks off.
 
 <!-- amigo-skills:end spec-workflow -->

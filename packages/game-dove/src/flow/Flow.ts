@@ -193,8 +193,21 @@ export class Flow {
     this.env.host.storage.set(CONFIG_KEY, serializeConfig(this.config));
   }
 
+  /**
+   * Der Ablauf bis zum Verlassen. Bricht er ab (ein Level lädt nicht), geht es zum
+   * Launcher: der Canvas bliebe sonst leer, ohne Menü und ohne Weg hinaus.
+   */
+  async run(): Promise<void> {
+    try {
+      await this.main();
+    } catch (e) {
+      console.error("DOVE-Ablauf abgebrochen:", e);
+      if (!this.disposed) this.env.host.exit();
+    }
+  }
+
   /** Hauptablauf ab dem Start (`Form_Load` → Titel). */
-  async main(): Promise<void> {
+  private async main(): Promise<void> {
     const env = this.env;
     if (this.opts.screen) {
       await this.showcase(this.opts.screen);

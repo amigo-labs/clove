@@ -16,21 +16,25 @@ export function webStorage(): WebStorage | undefined {
 
 /** Speicher eines Spiels; ohne `localStorage` bleibt alles flüchtig im Speicher. */
 export function storageFor(storage: WebStorage | undefined, game: string): KeyValueStore {
+  /** Was der Speicher nicht annahm; geht seinem älteren Inhalt vor. */
   const memory = new Map<string, string>();
   const key = (k: string) => `${PREFIX}${game}:${k}`;
   return {
     get(k) {
+      const unsaved = memory.get(k);
+      if (unsaved !== undefined) return unsaved;
       try {
-        if (storage) return storage.getItem(key(k));
+        return storage?.getItem(key(k)) ?? null;
       } catch {
-        // fällt auf den Speicher zurück
+        return null;
       }
-      return memory.get(k) ?? null;
     },
     set(k, value) {
       memory.set(k, value);
       try {
-        storage?.setItem(key(k), value);
+        if (!storage) return;
+        storage.setItem(key(k), value);
+        memory.delete(k);
       } catch {
         // Speicher voll oder gesperrt: gilt nur für diese Sitzung
       }

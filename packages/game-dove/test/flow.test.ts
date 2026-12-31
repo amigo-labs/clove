@@ -11,7 +11,10 @@ import {
   rankSuffix,
   serializeHighscores,
 } from "../src/flow/highscore";
+import { Flow } from "../src/flow/Flow";
 import { KeyEdges } from "../src/flow/input";
+import type { FlowEnv } from "../src/flow/screen";
+import { Stage } from "../src/flow/stage";
 import { introSpriteAt, vbRound } from "../src/flow/intro";
 import {
   type Config,
@@ -268,5 +271,32 @@ describe("Tastenflanken", () => {
     expect(k.hit("confirm")).toBe(true);
     k.sample();
     expect(k.hit("confirm")).toBe(false);
+  });
+});
+
+describe("Ablauf", () => {
+  test("ein nicht ladbares Level führt zum Launcher statt auf ein leeres Bild", async () => {
+    let exits = 0;
+    const host = {
+      assets: await assets(),
+      storage: { get: () => null, set: () => undefined },
+      ui: { show: () => new Promise(() => undefined) },
+      now: () => 0,
+      exit: () => exits++,
+    };
+    const env = { host, rnd: new VbRnd(), german: true } as unknown as FlowEnv;
+    const flow = new Flow(env, new Stage(), {
+      seed: 1,
+      invincible: false,
+      nointro: true,
+      override: {},
+      // dieses Level gibt es nicht: derselbe Fehler wie ein Abruf ohne Netz
+      debug: { level: 99, from: 0, setup: () => undefined },
+      screen: undefined,
+      onGameStart: () => undefined,
+      record: () => undefined,
+    });
+    await flow.run();
+    expect(exits).toBe(1);
   });
 });

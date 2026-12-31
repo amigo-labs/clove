@@ -60,11 +60,20 @@ sw.addEventListener("activate", (e) => {
   );
 });
 
+/** Legt eine Antwort ab. Ein voller Speicher nimmt sie nicht an: dann gilt sie nur dieses Mal. */
+async function store(cache: Cache, key: RequestInfo, res: Response): Promise<void> {
+  try {
+    await cache.put(key, res);
+  } catch (err) {
+    console.warn("Nicht im Cache abgelegt:", err);
+  }
+}
+
 async function networkFirst(req: Request, cacheName: string, fallback?: string): Promise<Response> {
   const cache = await caches.open(cacheName);
   try {
     const res = await fetch(req);
-    if (res.ok && fallback === undefined) await cache.put(req, res.clone());
+    if (res.ok && fallback === undefined) await store(cache, req, res.clone());
     return res;
   } catch (err) {
     const hit =
@@ -108,7 +117,7 @@ async function cacheFirst(req: Request, cacheName: string): Promise<Response> {
   if (hit) return slice(hit, range);
   const res = await fetch(range === null ? req : req.url);
   if (res.status !== 200) return res;
-  await cache.put(req.url, res.clone());
+  await store(cache, req.url, res.clone());
   return slice(res, range);
 }
 
