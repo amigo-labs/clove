@@ -13,8 +13,8 @@ against the running original is pending (`docs/playtest-checklist.md`).
 
 - **TypeScript only**, Bun workspaces (runtime, tests), `tsc` strict with
   `noUncheckedIndexedAccess`, oxlint (lint) + oxfmt (format), Vite for the shell,
-  three.js for the levels of both games (PixiJS was removed, `remove-pixi`); DoveZ's 2.5D
-  view is in progress (design spec „Renderer three.js“, spec index).
+  three.js for the levels of both games. DOVE has a 2.5D view, DoveZ draws flat; its 2.5D
+  view is an open spec (`docs/specs/dovez-25d-view.md`).
 - `packages/formats` (`@clove/formats`) — pure parsers/serializers, `Uint8Array → object`
   and back. Isomorphic: no `node:*`, no Bun API, no sharp.
 - `packages/core` (`@clove/core`) — mechanics-free building blocks: fixed-step loop, Q16.16
@@ -61,8 +61,8 @@ Read it before implementing; if code and spec disagree, raise it — don't silen
 
 The replays are the complete regression net. Breaking these breaks them.
 
-1. **The simulation never sees Pixi, three.js or the browser.** No import of `pixi.js`,
-   `@pixi/*`, `@clove/pixi-kit`, `three` or `@clove/three-kit`; no `window`, `document`, `performance`; no `Math.random`, no
+1. **The simulation never sees a renderer or the browser.** No import of `three`,
+   `@clove/three-kit` or PixiJS; no `window`, `document`, `performance`, `Math.random` or
    `Date.now`. Enforced twice: the oxlint override for `packages/*/src/sim/**`
    (`.oxlintrc.json`) and the grep in `tests/architecture.test.ts`. Neither is weakened.
 2. **DOVE computes in Q16.16 fixed point** in `Int32Array`s, sine/cosine from the table in
@@ -124,9 +124,8 @@ The replays are the complete regression net. Breaking these breaks them.
 
 ## Hard rules — budget and generated documents
 
-1. **Size budget** (`scripts/budget.ts`, CI job `smoke`): JS in total under 450 KB gzip
-   (it was 500 KB while PixiJS and three.js shipped side by side; `remove-pixi` restored it),
-   every single chunk under 120 KB gzip, `index.html` under 20 KB. Debug tools are loaded
+1. **Size budget** (`scripts/budget.ts`, CI job `smoke`): JS in total under 450 KB gzip,
+   every single chunk under 120 KB gzip, `index.html` under 20 KB, no PixiJS. Debug tools are loaded
    with a dynamic `import()` behind a URL option or kept out of the build.
 2. `docs/measurements/dovez-levels.md` is generated (`bun run levels:report`); CI fails
    when it is stale (`bun scripts/dovez-levels.ts --check`). Do not edit it by hand.
@@ -159,7 +158,7 @@ The replays are the complete regression net. Breaking these breaks them.
 - **Tests read the committed assets, not the originals.** Tests that needed the originals
   were removed; `assets:verify` prints „Originale … nicht vorhanden – Quellenabgleich
   übersprungen" and is still green. That is expected, not a failure to fix.
-- **`bun test` takes about two minutes**; almost all of it is the 27 DoveZ level bots
+- **`bun test` takes one to two minutes**; almost all of it is the 27 DoveZ level bots
   (`levels.test.ts`, `levelReplays.test.ts`). A single file: `bun test <path>`.
 - **The games ask for their original key codes.** The shell translates through `bindKeys`;
   a new action gets a `KeyAction`, never a second key query in the game. Auto-fire and the
@@ -175,8 +174,8 @@ The replays are the complete regression net. Breaking these breaks them.
 - **Replays prove the port against itself**, not fidelity to the original. A claim about
   the original needs `docs/measurements/` (EXE) or a ticked line in
   `docs/playtest-checklist.md`; only a human with the original ticks those.
-- **DOVE saves live in `localStorage`** as `clove:<game>:<key>`; DoveZ saves are JSON at
-  the host. The export file format (`amigo-clove-save`, version 1) is defined in
+- **The saves of both games live in `localStorage`** as `clove:<game>:<key>`
+  (`packages/shell/src/storage.ts`). The export file format (`amigo-clove-save`, version 1) is defined in
   `packages/core/src/save/SaveFile.ts`; a format change needs a migration step.
 - **A window listener in the capture phase that stops an event also keeps it from the
   element it was meant for.** The pin dialog handles Enter and Esc in that listener for
@@ -186,8 +185,8 @@ The replays are the complete regression net. Breaking these breaks them.
 - **The shell environment of a browser script does not carry over** between commands of an
   agent: set `CLOVE_CHROMIUM` in the same command line as `bun run smoke` / `pin:drive`.
 - **Do not force game code into named chunks** (`codeSplitting.groups` in
-  `packages/shell/vite.config.ts`): grouping game code (then with PixiJS), with or without
-  its dependencies, broke the module order at runtime and DoveZ did not start. Only
+  `packages/shell/vite.config.ts`): grouping game code, with or without its dependencies,
+  broke the module order at runtime and DoveZ did not start. Only
   three.js's own two files are grouped; DoveZ loads its game and debug views lazily.
 - **Code comments and test names are German**, documentation and specs are English.
 
@@ -256,8 +255,8 @@ What the shared spec skills (`spec`, `spec-build`, `spec-check`, `spec-extract`,
   installations (asset rebuild, converter change) or the running original game; a change
   of the `GameModule`/`GameHost` contract; raising a size budget; a test that would have
   to be disabled; everything around rights and publication.
-- **Sizing** — one session builds about one M task (~400 changed lines); larger work is
-  split into several specs.
+- **Sizing** — one spec and its pull request stay reviewable: about one M task (~400
+  changed lines); larger work is split into several specs.
 - **Commits** — subject as in `git log`: Conventional Commits prefix, scope by package or
   game (`shell`, `core`, `dove`, `dovez`, `assetkit`, `formats`, `three-kit`, `audio`, `ci`,
   `docs`). A hash regeneration never shares a commit with an unrelated change. Example:

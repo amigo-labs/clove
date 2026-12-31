@@ -34,7 +34,7 @@ jobs:
       - run: node .agents/sync.mjs --check
 
   smoke:
-    # playwright-core 1.56.1 (gepinnt) installiert Chromium nur bis Ubuntu 24.04
+    # playwright-core 1.66.0 (gepinnt) installiert Chromium nur bis Ubuntu 24.04
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
