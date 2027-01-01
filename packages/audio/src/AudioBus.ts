@@ -19,9 +19,13 @@ export class AudioBus {
     this.master.connect(context.destination);
   }
 
-  /** Browser starten Kontexte ohne Nutzergeste angehalten. */
+  /**
+   * Browser starten Kontexte ohne Nutzergeste angehalten; iOS hält einen laufenden
+   * bei einem Anruf an und nennt das „interrupted“.
+   */
   resume(): Promise<void> {
-    return this.context.state === "suspended" ? this.context.resume() : Promise.resolve();
+    const { state } = this.context;
+    return state === "running" || state === "closed" ? Promise.resolve() : this.context.resume();
   }
 
   setVolume(channel: "master" | "music" | "sfx" | "voice", value: number): void {
